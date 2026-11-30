@@ -57,9 +57,16 @@ jobs:
           ./Godot.app/Contents/MacOS/Godot --headless --path . --export-release "iOS" build/ios/Inkbound.ipa
           ls -la build/ios
 
+      - name: Select newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $X"
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
       - name: Build unsigned app
         run: |
-          set -e
+          set -eo pipefail
           cd build/ios
           PROJ=$(ls -d *.xcodeproj | head -1)
           SCHEME="${PROJ%.xcodeproj}"
@@ -77,6 +84,9 @@ jobs:
           APP=$(find dd/Build/Products -maxdepth 2 -name "*.app" -type d | head -1)
           echo "App bundle: $APP"
           test -n "$APP"
+          # Guard against a failed link producing an app with no binary.
+          test -f "$APP/Inkbound" || { echo "App executable missing - build failed"; exit 1; }
+          ls -la "$APP"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
           zip -qry ../Inkbound-unsigned.ipa Payload
