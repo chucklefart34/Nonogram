@@ -1,0 +1,91 @@
+name: iOS unsigned IPA (sideload)
+
+# Builds an UNSIGNED .ipa for personal testing. Re-sign it on install with
+# Sideloadly, AltStore or similar using your own Apple ID. Not for App Store.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_RELEASE: stable
+
+jobs:
+  unsigned-ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            Godot.app
+            ~/Library/Application Support/Godot/export_templates
+          key: godot-macos-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}
+
+      - name: Download Godot and export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          V="${GODOT_VERSION}-${GODOT_RELEASE}"
+          BASE="https://github.com/godotengine/godot/releases/download/${V}"
+          curl -sSL -o godot.zip "${BASE}/Godot_v${V}_macos.universal.zip"
+          unzip -q godot.zip && rm godot.zip
+          curl -sSL -o templates.tpz "${BASE}/Godot_v${V}_export_templates.tpz"
+          unzip -q templates.tpz && rm templates.tpz
+          TDIR="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}"
+          mkdir -p "$TDIR"
+          mv templates/* "$TDIR/"
+
+      - name: Export Xcode project
+        run: |
+          set -e
+          # Godot requires a team ID to export; signing is disabled below,
+          # so a placeholder is fine.
+          sed -i '' 's/application\/app_store_team_id=""/application\/app_store_team_id="AAAAAAAAAA"/' export_presets.cfg
+          mkdir -p build/ios
+          ./Godot.app/Contents/MacOS/Godot --headless --path . --import || true
+          ./Godot.app/Contents/MacOS/Godot --headless --path . --export-release "iOS" build/ios/Inkbound.ipa
+          ls -la build/ios
+
+      - name: Build unsigned app
+        run: |
+          set -e
+          cd build/ios
+          PROJ=$(ls -d *.xcodeproj | head -1)
+          SCHEME="${PROJ%.xcodeproj}"
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" \
+            build | tail -40
+
+      - name: Package IPA
+        run: |
+          set -e
+          cd build/ios
+          APP=$(find dd/Build/Products -maxdepth 2 -name "*.app" -type d | head -1)
+          echo "App bundle: $APP"
+          test -n "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry ../Inkbound-unsigned.ipa Payload
+          ls -la ../Inkbound-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inkbound-ios-unsigned-ipa
+          path: build/Inkbound-unsigned.ipa
+
+      - name: Attach to GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/Inkbound-unsigned.ipa
