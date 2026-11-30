@@ -11,6 +11,9 @@ env:
   GODOT_VERSION: "4.7.2"
   GODOT_RELEASE: "stable"
 
+permissions:
+  contents: write
+
 jobs:
   test-and-windows:
     name: Tests + Windows export
@@ -88,6 +91,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: Inkbound ${{ github.ref_name }}
+          body_path: .github/release_notes.md
+          prerelease: true
           files: build/Inkbound-windows-x64.zip
 
   ios-xcode-project:
