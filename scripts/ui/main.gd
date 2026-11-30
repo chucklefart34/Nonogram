@@ -58,9 +58,16 @@ func show_screen(s: Control) -> void:
 	if old != null and is_instance_valid(old):
 		old.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		old.process_mode = Node.PROCESS_MODE_DISABLED
-		var t2 := old.create_tween()
+		# The tween must be owned by this (always-processing) root: a tween
+		# bound to `old` would pause with it and never free the screen,
+		# leaving stale screens stacked under the new one.
+		var t2 := create_tween()
 		t2.tween_property(old, "modulate:a", 0.0, 0.12)
 		t2.tween_callback(old.queue_free)
+	# Safety net: drop any other leftover screens immediately.
+	for c in screen_root.get_children():
+		if c != s and c != old and not c.is_queued_for_deletion():
+			c.queue_free()
 
 
 func push_overlay(o: Control) -> void:
