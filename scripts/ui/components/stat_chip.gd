@@ -9,7 +9,7 @@ var _last := ""
 
 static func make(kind: String, text: String = "", font_size: int = UIKit.FS_BODY, tooltip: String = "") -> StatChip:
 	var c := StatChip.new()
-	c.add_theme_stylebox_override("panel", UIKit.sb(Color(0, 0, 0, 0.28), 30, 1, Color(1, 1, 1, 0.06), 10))
+	c.add_theme_stylebox_override("panel", UIKit.card(UIKit.PANEL_HI, 30, 2, UIKit.PANEL_LINE, 10))
 	var h := UIKit.hbox(8)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	c.icon = GameIcon.make(kind, font_size * 1.15)

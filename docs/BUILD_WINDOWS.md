@@ -39,7 +39,7 @@ The zip is attached to the GitHub release automatically.
 The preset ships with `application/modify_resources=false`, so CI doesn't need extra tools. To embed an icon and version info in the `.exe`:
 
 1. Install [rcedit](https://github.com/electron/rcedit/releases) and set its path in **Editor Settings → Export → Windows → rcedit**.
-2. Make an `.ico` (256×256, e.g. from `icon.svg`) and set `application/icon` in the preset.
+2. Make an `.ico` (256×256, e.g. from `icon.png`; regenerate it with `python3 tools/make_icon.py`) and set `application/icon` in the preset.
 3. Set `application/modify_resources=true`.
 
 ## Notes

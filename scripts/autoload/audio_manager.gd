@@ -32,7 +32,7 @@ func _ready() -> void:
 		_players.append(p)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
-	_music.volume_db = -6.0
+	_music.volume_db = -4.0
 	add_child(_music)
 	_build_sfx()
 	_start_music()
@@ -82,77 +82,149 @@ func set_mood(mood: String) -> void:
 
 
 # --- Synthesis ---------------------------------------------------------------
+# "Field journal" palette: wood, brush and paper sounds, kalimba / marimba
+# notes on a pentatonic scale, a temple bell (rin) for big moments, wind
+# chimes for hints and taiko for bosses.
+
+const KALIMBA := [[1.0, 1.0, 1.0], [5.93, 0.22, 4.0], [13.0, 0.06, 7.0]]
+const MARIMBA := [[1.0, 1.0, 1.0], [3.93, 0.32, 3.0], [9.2, 0.08, 6.0]]
+const RIN := [[1.0, 1.0, 1.0], [2.76, 0.55, 1.4], [5.4, 0.32, 2.0], [8.93, 0.16, 2.8]]
+const WOOD := [[1.0, 1.0, 1.0], [2.31, 0.45, 1.8], [4.1, 0.15, 3.0]]
+
 
 func _build_sfx() -> void:
-	sfx["click"] = _synth([[880.0, 0.0]], 0.05, "square", 0.25, 60.0)
-	sfx["fill"] = _synth([[523.25, 0.0], [1046.5, 0.0]], 0.11, "sine", 0.45, 28.0)
-	sfx["mark"] = _synth([[330.0, 0.0]], 0.06, "triangle", 0.35, 45.0)
-	sfx["mistake"] = _synth([[155.0, -60.0], [164.0, -60.0]], 0.28, "square", 0.3, 9.0)
-	sfx["line"] = _arp([659.25, 987.77], 0.07, 0.28, 0.35)
-	sfx["complete"] = _arp([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.09, 0.7, 0.35)
-	sfx["coin"] = _arp([1318.5, 1760.0], 0.05, 0.14, 0.25)
-	sfx["reward"] = _arp([783.99, 987.77, 1174.66, 1567.98], 0.06, 0.45, 0.28)
-	sfx["boss"] = _synth([[73.42, 0.0], [77.78, 0.0], [110.0, 0.0]], 1.4, "saw", 0.28, 2.2)
-	sfx["hint"] = _synth([[600.0, 900.0]], 0.3, "sine", 0.35, 8.0)
-	sfx["unlock"] = _arp([392.0, 523.25, 659.25, 783.99, 1046.5], 0.08, 0.6, 0.3)
-	sfx["heart"] = _arp([440.0, 349.23, 261.63], 0.09, 0.35, 0.3)
-	sfx["buy"] = _arp([987.77, 1318.5, 1975.5], 0.045, 0.2, 0.25)
-	sfx["error"] = _synth([[220.0, 0.0]], 0.12, "square", 0.2, 25.0)
-	for s in SFX_NAMES:
+	var b: PackedFloat32Array
+	# UI tap: small wood block.
+	b = _buf(0.08)
+	b = _tone(b, 0.0, 1050.0, 0.08, 0.32, 70.0, WOOD)
+	b = _noise(b, 0.0, 0.008, 0.08, 400.0, 0.9, true)
+	sfx["click"] = _to_wav(b, RATE, false)
+	# Fill: brush dab + soft marimba (board pitches it up along a stroke).
+	b = _buf(0.3)
+	b = _noise(b, 0.0, 0.07, 0.16, 45.0, 0.3, false)
+	b = _tone(b, 0.004, 587.33, 0.28, 0.34, 16.0, MARIMBA)
+	sfx["fill"] = _to_wav(b, RATE, false)
+	# X mark: pencil tick.
+	b = _buf(0.06)
+	b = _noise(b, 0.0, 0.05, 0.22, 90.0, 0.6, true)
+	b = _tone(b, 0.0, 2200.0, 0.03, 0.05, 140.0, WOOD)
+	sfx["mark"] = _to_wav(b, RATE, false)
+	# Mistake: dull wooden thunk.
+	b = _buf(0.35)
+	b = _tone(b, 0.0, 170.0, 0.35, 0.45, 13.0, [[1.0, 1.0, 1.0], [1.52, 0.35, 1.6], [2.7, 0.12, 2.5]], -40.0)
+	b = _noise(b, 0.0, 0.05, 0.12, 60.0, 0.15, false)
+	sfx["mistake"] = _to_wav(b, RATE, false)
+	sfx["error"] = _wood_pair(240.0)
+	# Kalimba figures.
+	sfx["line"] = _kal([659.25, 880.0], 0.07, 0.6, 0.32)
+	sfx["reward"] = _kal([783.99, 880.0, 1046.5, 1174.66, 1318.51], 0.065, 0.9, 0.28)
+	sfx["heart"] = _kal([440.0, 349.23, 293.66], 0.11, 0.7, 0.3)
+	# Victory: rin bell over a rising pentatonic run.
+	b = _buf(2.6)
+	b = _tone(b, 0.0, 784.0, 2.6, 0.3, 1.6, RIN)
+	var run := [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5]
+	for k in run.size():
+		b = _tone(b, 0.08 + k * 0.075, run[k], 0.8, 0.22, 5.0, KALIMBA)
+	sfx["complete"] = _to_wav(b, RATE, false)
+	b = _buf(2.2)
+	b = _tone(b, 0.0, 659.25, 2.2, 0.28, 1.8, RIN)
+	for k in 4:
+		b = _tone(b, 0.1 + k * 0.09, [392.0, 523.25, 659.25, 1046.5][k], 0.8, 0.2, 5.0, KALIMBA)
+	sfx["unlock"] = _to_wav(b, RATE, false)
+	# Coins / purchases: small chimes.
+	b = _buf(0.6)
+	b = _tone(b, 0.0, 2093.0, 0.6, 0.16, 7.0, RIN)
+	b = _tone(b, 0.05, 2637.0, 0.5, 0.12, 8.0, RIN)
+	sfx["coin"] = _to_wav(b, RATE, false)
+	b = _buf(0.7)
+	for k in 3:
+		b = _tone(b, k * 0.05, [1567.98, 2093.0, 2637.0][k], 0.6, 0.14, 7.0, RIN)
+	sfx["buy"] = _to_wav(b, RATE, false)
+	# Hint: wind chimes.
+	b = _buf(1.4)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var chimes := [1567.98, 1760.0, 2093.0, 2349.3, 2637.0]
+	var t0 := 0.0
+	for k in 6:
+		b = _tone(b, t0, chimes[rng.randi_range(0, chimes.size() - 1)], 1.0, 0.1, 4.0, RIN)
+		t0 += rng.randf_range(0.04, 0.12)
+	sfx["hint"] = _to_wav(b, RATE, false)
+	# Boss: taiko hits over a low drone.
+	b = _buf(1.6)
+	for h in [[0.0, 0.55], [0.3, 0.4], [0.75, 0.6]]:
+		b = _tone(b, h[0], 82.0, 0.6, h[1], 9.0, [[1.0, 1.0, 1.0], [1.6, 0.3, 1.5]], -45.0)
+		b = _noise(b, h[0], 0.08, float(h[1]) * 0.35, 35.0, 0.08, false)
+	b = _tone(b, 0.0, 110.0, 1.6, 0.12, 1.4, [[1.0, 1.0, 1.0], [1.5, 0.6, 1.0]])
+	sfx["boss"] = _to_wav(b, RATE, false)
+	for nm in SFX_NAMES:
 		for ext in ["wav", "ogg"]:
-			var path := "res://assets/audio/sfx/%s.%s" % [s, ext]
+			var path := "res://assets/audio/sfx/%s.%s" % [nm, ext]
 			if ResourceLoader.exists(path):
 				var res: Resource = load(path)
 				if res is AudioStream:
-					sfx[s] = res
+					sfx[nm] = res
 
 
-## voices: [[start_freq, freq_sweep_per_sec], ...]
-func _synth(voices: Array, dur: float, wave: String, vol: float, decay: float) -> AudioStreamWAV:
-	var n := int(dur * RATE)
-	var buf := PackedFloat32Array()
-	buf.resize(n)
-	var phases := []
-	for v in voices:
-		phases.append(0.0)
-	for i in n:
-		var t := float(i) / RATE
-		var env := exp(-t * decay) * minf(1.0, t * 400.0)
-		var s := 0.0
-		for k in voices.size():
-			var f: float = float(voices[k][0]) + float(voices[k][1]) * t
-			phases[k] = fmod(float(phases[k]) + f / RATE, 1.0)
-			s += _wave(wave, float(phases[k]))
-		buf[i] = s / float(voices.size()) * env * vol
-	return _to_wav(buf, RATE, false)
+func _buf(dur: float, rate: int = RATE) -> PackedFloat32Array:
+	var b := PackedFloat32Array()
+	b.resize(int(dur * rate))
+	b.fill(0.0)
+	return b
 
 
-func _arp(notes: Array, step: float, dur: float, vol: float) -> AudioStreamWAV:
-	var n := int((dur + step * notes.size()) * RATE)
-	var buf := PackedFloat32Array()
-	buf.resize(n)
-	buf.fill(0.0)
-	for k in notes.size():
-		var start := int(step * k * RATE)
-		var f: float = notes[k]
+## Adds a struck tone. partials: [[ratio, amp, decay_mult], ...]
+func _tone(b: PackedFloat32Array, start: float, f: float, dur: float, vol: float, decay: float,
+		partials: Array, sweep: float = 0.0, rate: int = RATE) -> PackedFloat32Array:
+	var i0 := int(start * rate)
+	var n := mini(int(dur * rate), b.size() - i0)
+	var norm := 0.0
+	for p in partials:
+		norm += float(p[1])
+	for k in partials.size():
+		var ratio: float = partials[k][0]
+		var amp: float = float(partials[k][1]) / norm * vol
+		var dm: float = partials[k][2]
 		var ph := 0.0
-		for i in range(start, n):
-			var t := float(i - start) / RATE
-			ph = fmod(ph + f / RATE, 1.0)
-			var env := exp(-t * 7.0) * minf(1.0, t * 300.0)
-			buf[i] += (sin(TAU * ph) + 0.3 * sin(TAU * ph * 2.0)) * env * vol * 0.6
-	return _to_wav(buf, RATE, false)
+		for i in n:
+			var t := float(i) / rate
+			var ff := (f + sweep * t) * ratio
+			if ff >= rate * 0.5:
+				break
+			ph += ff / rate
+			var env := exp(-t * decay * dm) * minf(1.0, t * 600.0)
+			b[i0 + i] += sin(TAU * ph) * amp * env
+	return b
 
 
-static func _wave(kind: String, ph: float) -> float:
-	match kind:
-		"square":
-			return 1.0 if ph < 0.5 else -1.0
-		"triangle":
-			return 4.0 * absf(ph - 0.5) - 1.0
-		"saw":
-			return 2.0 * ph - 1.0
-	return sin(TAU * ph)
+## Adds filtered noise. lp: one-pole low-pass coefficient (0..1); hp = high-pass.
+func _noise(b: PackedFloat32Array, start: float, dur: float, vol: float, decay: float, lp: float, hp: bool, rate: int = RATE) -> PackedFloat32Array:
+	var i0 := int(start * rate)
+	var n := mini(int(dur * rate), b.size() - i0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(start * 1000.0) + int(dur * 977.0) + 3
+	var y := 0.0
+	for i in n:
+		var t := float(i) / rate
+		var x := rng.randf_range(-1.0, 1.0)
+		y += lp * (x - y)
+		var v := (x - y) if hp else y
+		b[i0 + i] += v * vol * exp(-t * decay) * minf(1.0, t * 2000.0)
+	return b
+
+
+func _kal(notes: Array, step: float, dur: float, vol: float) -> AudioStreamWAV:
+	var b := _buf(dur + step * notes.size())
+	for k in notes.size():
+		b = _tone(b, step * k, notes[k], dur, vol, 5.5, KALIMBA)
+	return _to_wav(b, RATE, false)
+
+
+func _wood_pair(f: float) -> AudioStreamWAV:
+	var b := _buf(0.2)
+	b = _tone(b, 0.0, f, 0.12, 0.3, 30.0, WOOD)
+	b = _tone(b, 0.07, f * 0.84, 0.12, 0.26, 30.0, WOOD)
+	return _to_wav(b, RATE, false)
 
 
 static func _to_wav(buf: PackedFloat32Array, rate: int, loop: bool) -> AudioStreamWAV:
@@ -200,34 +272,57 @@ func _process(_delta: float) -> void:
 		_music.play()
 
 
-## A 16-second ambient loop: Am - F - C - G pads with a soft plucked arpeggio.
-## Every chord's envelope returns to zero at its boundary, so the loop is seamless.
+## A 24-second summer-field loop: a warm chord pad, a sparse kalimba melody on
+## a pentatonic scale and a faint breeze. Pad envelopes return to zero at each
+## chord boundary and no melody note rings across the loop point, so it loops
+## seamlessly.
 func _generate_music() -> void:
 	var chords := [
-		[220.0, 261.63, 329.63], [174.61, 220.0, 261.63],
-		[130.81, 196.0, 261.63], [196.0, 246.94, 293.66],
+		[174.61, 220.0, 261.63, 329.63],   # Fmaj7
+		[196.0, 246.94, 293.66, 329.63],   # G6
+		[164.81, 196.0, 246.94, 293.66],   # Em7
+		[220.0, 261.63, 329.63, 392.0],    # Am7
+		[174.61, 220.0, 261.63, 329.63],   # Fmaj7
+		[196.0, 261.63, 293.66, 392.0],    # Gsus4
 	]
 	var chord_len := 4.0
-	var n := int(chord_len * chords.size() * MUSIC_RATE)
-	var bytes := PackedByteArray()
-	bytes.resize(n * 2)
-	var arp_step := 0.5
+	var total := chord_len * chords.size()
+	var n := int(total * MUSIC_RATE)
+	var b := PackedFloat32Array()
+	b.resize(n)
 	for i in n:
 		var t := float(i) / MUSIC_RATE
 		var ci := int(t / chord_len) % chords.size()
 		var lt := fmod(t, chord_len)
-		var env := pow(sin(PI * lt / chord_len), 1.4)
-		var chord: Array = chords[ci]
+		var env := pow(sin(PI * lt / chord_len), 1.6)
 		var s := 0.0
-		for f in chord:
+		for f in chords[ci]:
 			var ff: float = f
-			s += sin(TAU * ff * 0.5 * t) * 0.5 + sin(TAU * ff * t * 1.003) * 0.25
-		s *= env * 0.11
-		# Arpeggio pluck
-		var ai := int(lt / arp_step)
-		var at := lt - float(ai) * arp_step
-		var note: float = chord[ai % 3] * 2.0
-		var pluck := sin(TAU * note * at) * exp(-at * 6.0) * minf(1.0, at * 200.0)
-		s += pluck * 0.05 * env
-		bytes.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 30000.0))
+			s += sin(TAU * ff * 0.5 * t) * 0.35 + sin(TAU * ff * t * 1.002) * 0.18
+		b[i] = s * env * 0.07
+	# Kalimba melody: pentatonic, mostly chord tones, sparse.
+	var penta := [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var slot := 0.5
+	var mt := 0.25
+	while mt < total - 1.2:
+		if rng.randf() < 0.5:
+			var note: float = penta[rng.randi_range(0, penta.size() - 1)]
+			b = _tone(b, mt, note, 1.0, 0.11 * rng.randf_range(0.7, 1.0), 4.0, KALIMBA, 0.0, MUSIC_RATE)
+			if rng.randf() < 0.2:
+				b = _tone(b, mt + 0.25, note * 0.75, 0.9, 0.07, 4.5, KALIMBA, 0.0, MUSIC_RATE)
+		mt += slot
+	# Breeze: low-passed noise swelling once per loop.
+	var y := 0.0
+	var nr := RandomNumberGenerator.new()
+	nr.seed = 9
+	for i in n:
+		var tt := float(i) / MUSIC_RATE
+		y += 0.02 * (nr.randf_range(-1.0, 1.0) - y)
+		b[i] += y * 0.35 * (0.5 - 0.5 * cos(TAU * tt / total))
+	var bytes := PackedByteArray()
+	bytes.resize(n * 2)
+	for i in n:
+		bytes.encode_s16(i * 2, int(clampf(b[i], -1.0, 1.0) * 30000.0))
 	_music_bytes = bytes

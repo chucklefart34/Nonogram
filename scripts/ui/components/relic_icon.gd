@@ -17,6 +17,7 @@ static func for_relic(id: String, s: float = 56.0) -> RelicIcon:
 	var r := RelicIcon.new()
 	r.glyph = str(d.get("glyph", id.substr(0, 2).to_upper()))
 	r.ring = DB.rarity_color(str(d.get("rarity", "common")))
+	r.fill = r.ring.lightened(0.72)
 	r.custom_minimum_size = Vector2(s, s)
 	r.tooltip_text = "%s (%s)\n%s" % [d.get("name", id), str(d.get("rarity", "")).capitalize(), d.get("desc", "")]
 	return r
@@ -27,11 +28,11 @@ static func for_upgrade(id: String, s: float = 56.0) -> RelicIcon:
 	var r := RelicIcon.new()
 	r.glyph = str(d.get("name", "?")).substr(0, 2).to_upper()
 	r.ring = DB.rarity_color(str(d.get("rarity", "common")))
-	r.fill = UIKit.PURPLE_DARK
+	r.fill = r.ring.lightened(0.7)
 	if d.has("color"):
 		# Attack upgrades use their board color so placed cells match the icon.
-		r.ring = Color(str(d["color"]))
-		r.fill = Color(str(d["color"])).darkened(0.55)
+		r.ring = Color(str(d["color"])).darkened(0.15)
+		r.fill = Color(str(d["color"])).lightened(0.45)
 	r.square = true
 	r.custom_minimum_size = Vector2(s, s)
 	r.tooltip_text = "%s\n%s" % [d.get("name", id), d.get("desc", "")]
@@ -43,7 +44,7 @@ static func for_consumable(id: String, s: float = 56.0) -> RelicIcon:
 	var r := RelicIcon.new()
 	r.glyph = str(d.get("glyph", "?"))
 	r.ring = UIKit.BLUE
-	r.fill = Color("#1d2c4a")
+	r.fill = Color("#cfe0ee")
 	r.square = true
 	r.custom_minimum_size = Vector2(s, s)
 	r.tooltip_text = "%s\n%s" % [d.get("name", id), d.get("desc", "")]
@@ -55,7 +56,7 @@ static func for_modifier(id: String, s: float = 44.0) -> RelicIcon:
 	var r := RelicIcon.new()
 	r.glyph = str(d.get("glyph", "?"))
 	r.ring = UIKit.RED.lerp(UIKit.GOLD, 0.3)
-	r.fill = Color("#3a1d28")
+	r.fill = Color("#f3d6cc")
 	r.square = true
 	r.custom_minimum_size = Vector2(s, s)
 	r.tooltip_text = "%s\n%s" % [d.get("name", id), d.get("desc", "")]
@@ -85,14 +86,23 @@ func _draw() -> void:
 	var c := size / 2.0
 	var r := s * 0.5
 	var a := 0.45 if dim else 1.0
+	# Watercolour medallion: pale wash, rarity-coloured rim, fine ink outline.
+	var lw := maxf(2.0, s * 0.07)
 	if square:
-		var rect := Rect2(c - Vector2(r, r) * 0.92, Vector2(r, r) * 1.84)
-		draw_style_box(UIKit.sb(Color(fill, a), int(r * 0.35), maxi(2, int(s * 0.06)), Color(ring, a), 0), rect)
+		var rect := Rect2(c - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8)
+		var st := UIKit.sb(Color(fill, a), int(r * 0.3), int(lw), Color(ring, a), 0)
+		st.shadow_color = Color(UIKit.INK, 0.18 * a)
+		st.shadow_size = 1
+		st.shadow_offset = Vector2(0, maxf(2.0, s * 0.05))
+		draw_style_box(st, rect)
+		draw_style_box(UIKit.sb(Color.TRANSPARENT, int(r * 0.3), 1, Color(UIKit.INK, 0.55 * a), 0), rect.grow(1.0))
 	else:
-		draw_circle(c, r * 0.96, Color(ring, a))
-		draw_circle(c, r * 0.84, Color(fill, a))
-		draw_arc(c, r * 0.72, -PI * 0.9, -PI * 0.35, 16, Color(1, 1, 1, 0.18 * a), maxf(1.5, s * 0.04), true)
+		draw_circle(c + Vector2(0, maxf(2.0, s * 0.05)), r * 0.94, Color(UIKit.INK, 0.18 * a))
+		draw_circle(c, r * 0.94, Color(ring, a))
+		draw_circle(c, r * 0.94 - lw, Color(fill, a))
+		draw_arc(c, r * 0.94, 0, TAU, 40, Color(UIKit.INK, 0.55 * a), 1.2, true)
+		draw_arc(c, r * 0.6, -PI * 0.9, -PI * 0.4, 16, Color(1, 1, 1, 0.45 * a), maxf(1.5, s * 0.04), true)
 	var font := get_theme_default_font()
 	var fs := int(s * 0.36)
 	var ts := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-	draw_string(font, Vector2(c.x - ts.x / 2.0, c.y + fs * 0.36), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UIKit.CREAM, a))
+	draw_string(font, Vector2(c.x - ts.x / 2.0, c.y + fs * 0.36), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UIKit.INK, a))

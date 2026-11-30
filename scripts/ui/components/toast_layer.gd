@@ -3,8 +3,8 @@ extends Control
 ## Floating status messages ("Mistake forgiven", "-1 heart", ...).
 
 const COLORS := {
-	"good": Color("#5ec98a"), "bad": Color("#e05a6a"), "info": Color("#9fc0ff"),
-	"boss": Color("#d65ad6"), "gold": Color("#e0b85a"),
+	"good": Color("#3f7d2e"), "bad": Color("#c2412d"), "info": Color("#2f5d8a"),
+	"boss": Color("#7a3d8f"), "gold": Color("#a8701a"),
 }
 
 var _stack := 0
@@ -17,9 +17,9 @@ func _ready() -> void:
 
 func show_toast(text: String, kind: String = "info") -> void:
 	var col: Color = COLORS.get(kind, Color.WHITE)
-	var p := UIKit.panel(Color(0.05, 0.04, 0.08, 0.92), 26, 14, col)
+	var p := UIKit.panel(UIKit.PANEL_HI, 26, 14, col)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := UIKit.label(text, UIKit.FS_BODY, col.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER)
+	var l := UIKit.label(text, UIKit.FS_BODY, col, HORIZONTAL_ALIGNMENT_CENTER)
 	p.add_child(l)
 	add_child(p)
 	p.reset_size()
@@ -43,8 +43,9 @@ func show_toast(text: String, kind: String = "info") -> void:
 ## Small "+12" floaters spawned at a point (coins, score...).
 func float_text(text: String, at: Vector2, color: Color, font_size: int = UIKit.FS_LARGE) -> void:
 	var l := UIKit.label(text, font_size, color, HORIZONTAL_ALIGNMENT_CENTER)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_font_override("font", UIKit.FONT_TITLE)
+	l.add_theme_color_override("font_outline_color", Color(UIKit.CREAM, 0.95))
+	l.add_theme_constant_override("outline_size", 8)
 	add_child(l)
 	l.position = at - Vector2(40, 20)
 	var tw := l.create_tween()

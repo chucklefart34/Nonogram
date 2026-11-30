@@ -23,7 +23,7 @@ In Godot, open **Project → Export… → iOS**:
 
 Signing identities and provisioning profiles can be left empty if you let Xcode manage signing (recommended). Don't commit your Team ID if the repo is public; it isn't secret, but it's personal. Godot stores sensitive preset values in `.godot/export_credentials.cfg`, which is git-ignored.
 
-Orientation (portrait), the hidden home indicator and the icon (`icon.svg`, rendered by Godot to all required sizes) come from Project Settings.
+Orientation (portrait), the hidden home indicator and the icon (`icon.png`, rendered by Godot to all required sizes; regenerate with `python3 tools/make_icon.py`) come from Project Settings.
 
 ## 2. Export the Xcode project
 

@@ -75,7 +75,7 @@ func _summary_panel(s: Dictionary) -> Control:
 	if absf(mult - 1.0) > 0.01:
 		var gamble := float(s.get("gamble", 1.0))
 		var lbl := "Coin multiplier" + ("  (gamble x%.2f)" % gamble if absf(gamble - 1.0) > 0.01 else "")
-		var row := _row(lbl, "x%.2f" % mult, UIKit.TEXT_DIM, UIKit.BLUE.lightened(0.3))
+		var row := _row(lbl, "x%.2f" % mult, UIKit.TEXT_DIM, UIKit.BLUE.darkened(0.3))
 		v.add_child(row)
 		_anim_rows.append(row)
 	var sep := HSeparator.new()

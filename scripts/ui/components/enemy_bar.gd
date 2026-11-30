@@ -48,13 +48,13 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var rad := size.y * 0.5
-	draw_style_box(UIKit.sb(Color(0, 0, 0, 0.45), int(rad), 1, Color(1, 1, 1, 0.08), 0), r)
+	draw_style_box(UIKit.sb(Color(UIKit.INK, 0.08), int(rad), 2, UIKit.PANEL_LINE, 0), r)
 	var inner := r.grow(-3.0)
 	var f := clampf(_shown / float(max_hp), 0.0, 1.0)
 	var t := clampf(_trail / float(max_hp), 0.0, 1.0)
 	if t > 0.0:
 		var tr := Rect2(inner.position, Vector2(inner.size.x * t, inner.size.y))
-		draw_style_box(UIKit.sb(Color(UIKit.GOLD, 0.75), int(rad), 0, Color.TRANSPARENT, 0), tr)
+		draw_style_box(UIKit.sb(Color(UIKit.OCHRE_WASH, 0.85), int(rad), 0, Color.TRANSPARENT, 0), tr)
 	if f > 0.0:
 		var fr := Rect2(inner.position, Vector2(maxf(inner.size.y, inner.size.x * f), inner.size.y))
 		var c := color.lerp(Color.WHITE, _flash * 1.6)
@@ -64,5 +64,5 @@ func _draw() -> void:
 	var txt := "%d / %d" % [int(ceil(_shown)), max_hp]
 	var ts := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var pos := Vector2((size.x - ts.x) * 0.5, size.y * 0.5 + fs * 0.36)
-	draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.7))
-	draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(UIKit.CREAM, 0.95))
+	draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UIKit.INK)

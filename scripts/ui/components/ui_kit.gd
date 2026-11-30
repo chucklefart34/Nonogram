@@ -2,29 +2,39 @@ class_name UIKit
 extends RefCounted
 ## Palette, theme and small widget factories shared by every screen.
 
-const BG := Color("#120f1a")
-const BG2 := Color("#1a1626")
-const PANEL := Color("#211c31")
-const PANEL_HI := Color("#2b2440")
-const PANEL_LINE := Color("#3a3156")
-const CREAM := Color("#f4ead5")
-const GOLD := Color("#e0b85a")
-const GOLD_DIM := Color("#9c7c3c")
-const PURPLE := Color("#8a63e0")
-const PURPLE_DARK := Color("#4b3484")
-const BLUE := Color("#4f86e8")
-const TEXT := Color("#ece6f5")
-const TEXT_DIM := Color("#9a92b0")
-const RED := Color("#e05a6a")
-const GREEN := Color("#5ec98a")
+# "Field journal" palette: watercolour paper, ink linework, sky / sap / ochre
+# washes and vermilion seal-stamp accents. Names are kept from the original
+# theme (GOLD = accent ochre, PURPLE = primary indigo ink) so every screen
+# picks the new look up automatically.
+const BG := Color("#efe6cf")          # paper
+const BG2 := Color("#e6dab9")         # deeper paper
+const PANEL := Color("#f7f0dc")       # card paper
+const PANEL_HI := Color("#fcf7ea")    # raised card / button paper
+const PANEL_LINE := Color("#3a342c")  # ink line
+const CREAM := Color("#fbf6e6")
+const GOLD := Color("#a8701a")        # ochre (readable on paper)
+const GOLD_DIM := Color("#c9a35a")
+const OCHRE_WASH := Color("#e8bf55")  # light ochre wash for buttons
+const PURPLE := Color("#2f5d8a")      # indigo ink
+const PURPLE_DARK := Color("#24476b")
+const BLUE := Color("#3f7fb8")        # sky
+const SKY := Color("#bcd6e6")
+const TEXT := Color("#2b2722")        # sumi ink
+const TEXT_DIM := Color("#6f6553")
+const RED := Color("#c2412d")         # vermilion
+const GREEN := Color("#4c8a37")       # sap green
+const INK := Color("#2b2722")
 
-const FS_SMALL := 21
-const FS_BODY := 26
-const FS_LARGE := 32
-const FS_TITLE := 44
-const FS_HUGE := 76
+const FS_SMALL := 22
+const FS_BODY := 27
+const FS_LARGE := 33
+const FS_TITLE := 46
+const FS_HUGE := 80
 
 const TOUCH_MIN := 84.0
+
+const FONT_BODY := preload("res://assets/fonts/KleeOne-SemiBold.ttf")
+const FONT_TITLE := preload("res://assets/fonts/Kalam-Bold.ttf")
 
 
 static func sb(color: Color, radius: int = 18, border: int = 0, border_color: Color = Color.TRANSPARENT, pad: int = 16) -> StyleBoxFlat:
@@ -38,35 +48,45 @@ static func sb(color: Color, radius: int = 18, border: int = 0, border_color: Co
 	return s
 
 
+## Printed-card look: ink border with a small offset ink shadow.
+static func card(color: Color, radius: int = 14, border: int = 2, border_color: Color = PANEL_LINE, pad: int = 16) -> StyleBoxFlat:
+	var s := sb(color, radius, border, border_color, pad)
+	s.shadow_color = Color(INK, 0.18)
+	s.shadow_size = 1
+	s.shadow_offset = Vector2(0, 4)
+	return s
+
+
 static func build_theme() -> Theme:
 	var t := Theme.new()
+	t.default_font = FONT_BODY
 	t.default_font_size = FS_BODY
 
-	# Base button (secondary look).
-	_button_styles(t, "Button", PANEL_HI, PANEL_LINE, Color("#352c4f"), GOLD_DIM)
-	t.set_color("font_color", "Button", TEXT)
-	t.set_color("font_hover_color", "Button", Color.WHITE)
-	t.set_color("font_pressed_color", "Button", GOLD)
-	t.set_color("font_focus_color", "Button", Color.WHITE)
-	t.set_color("font_disabled_color", "Button", Color(TEXT_DIM, 0.5))
-	t.set_constant("h_separation", "Button", 10)
+	_button_styles(t, "Button", PANEL_HI, PANEL_LINE, Color("#f1e7cd"), PURPLE)
+	_button_fonts(t, "Button", TEXT, TEXT, PURPLE)
 
 	for v in ["PrimaryButton", "GoldButton", "GhostButton", "DangerButton", "ToolButton"]:
 		t.set_type_variation(v, "Button")
-	_button_styles(t, "PrimaryButton", PURPLE_DARK, PURPLE, Color("#5b41a0"), GOLD)
-	_button_styles(t, "GoldButton", Color("#5a4520"), GOLD, Color("#6e5527"), Color("#ffe39a"))
-	t.set_color("font_color", "GoldButton", Color("#ffe8b0"))
-	_button_styles(t, "GhostButton", Color(0, 0, 0, 0), Color(PANEL_LINE, 0.0), Color(1, 1, 1, 0.06), PANEL_LINE)
-	t.set_color("font_color", "GhostButton", TEXT_DIM)
-	_button_styles(t, "DangerButton", Color("#4a1f2a"), RED, Color("#5c2633"), Color("#ff8a96"))
-	_button_styles(t, "ToolButton", PANEL, PANEL_LINE, PANEL_HI, PURPLE)
+	_button_styles(t, "PrimaryButton", PURPLE, Color("#1d3550"), Color("#3a6c9c"), INK)
+	_button_fonts(t, "PrimaryButton", CREAM, Color.WHITE, Color("#ffe7a8"))
+	_button_styles(t, "GoldButton", OCHRE_WASH, PANEL_LINE, Color("#efcb6c"), INK)
+	_button_fonts(t, "GoldButton", INK, INK, Color("#5a3d0a"))
+	_button_styles(t, "GhostButton", Color(0, 0, 0, 0), Color(PANEL_LINE, 0.0), Color(INK, 0.06), PANEL_LINE)
+	for st in ["normal", "hover", "pressed"]:
+		(t.get_stylebox(st, "GhostButton") as StyleBoxFlat).shadow_size = 0
+	_button_fonts(t, "GhostButton", TEXT_DIM, TEXT, PURPLE)
+	_button_styles(t, "DangerButton", RED, Color("#6e1f14"), Color("#d45038"), INK)
+	_button_fonts(t, "DangerButton", CREAM, Color.WHITE, Color("#ffe7a8"))
+	_button_styles(t, "ToolButton", PANEL, PANEL_LINE, Color("#f1e7cd"), PURPLE)
+	_button_fonts(t, "ToolButton", TEXT, TEXT, PURPLE)
+	t.set_constant("h_separation", "Button", 10)
 
 	t.set_color("font_color", "Label", TEXT)
-	t.set_stylebox("panel", "PanelContainer", sb(PANEL, 22, 1, PANEL_LINE, 20))
-	t.set_stylebox("panel", "Panel", sb(PANEL, 22, 1, PANEL_LINE, 20))
+	t.set_stylebox("panel", "PanelContainer", card(PANEL, 16, 2, PANEL_LINE, 20))
+	t.set_stylebox("panel", "Panel", card(PANEL, 16, 2, PANEL_LINE, 20))
 
-	# Sliders
-	var slider := sb(Color("#120f1a"), 8, 0, Color.TRANSPARENT, 0)
+	# Sliders: ink groove with an indigo wash.
+	var slider := sb(Color(INK, 0.12), 8, 1, Color(INK, 0.5), 0)
 	slider.content_margin_top = 6
 	slider.content_margin_bottom = 6
 	t.set_stylebox("slider", "HSlider", slider)
@@ -76,9 +96,8 @@ static func build_theme() -> Theme:
 	t.set_stylebox("grabber_area", "HSlider", fill)
 	t.set_stylebox("grabber_area_highlight", "HSlider", fill)
 
-	# Scrollbars: slim.
-	var bar := sb(Color(1, 1, 1, 0.04), 6, 0, Color.TRANSPARENT, 0)
-	var grab := sb(Color(1, 1, 1, 0.18), 6, 0, Color.TRANSPARENT, 0)
+	var bar := sb(Color(INK, 0.05), 6, 0, Color.TRANSPARENT, 0)
+	var grab := sb(Color(INK, 0.28), 6, 0, Color.TRANSPARENT, 0)
 	grab.content_margin_left = 6
 	grab.content_margin_right = 6
 	for sc in ["VScrollBar", "HScrollBar"]:
@@ -87,21 +106,33 @@ static func build_theme() -> Theme:
 		t.set_stylebox("grabber_highlight", sc, grab)
 		t.set_stylebox("grabber_pressed", sc, grab)
 
-	t.set_stylebox("panel", "TooltipPanel", sb(Color("#0d0b14"), 10, 1, GOLD_DIM, 12))
+	t.set_stylebox("panel", "TooltipPanel", card(PANEL_HI, 8, 2, PANEL_LINE, 12))
 	t.set_color("font_color", "TooltipLabel", TEXT)
 	t.set_font_size("font_size", "TooltipLabel", FS_SMALL)
 	return t
 
 
 static func _button_styles(t: Theme, type: String, base: Color, line: Color, hover: Color, focus: Color) -> void:
-	t.set_stylebox("normal", type, sb(base, 18, 2, line, 18))
-	t.set_stylebox("hover", type, sb(hover, 18, 2, line.lightened(0.15), 18))
-	t.set_stylebox("pressed", type, sb(base.darkened(0.2), 18, 2, focus, 18))
-	t.set_stylebox("disabled", type, sb(Color(base, base.a * 0.45), 18, 2, Color(line, 0.3), 18))
-	var f := sb(Color.TRANSPARENT, 20, 3, focus, 18)
+	t.set_stylebox("normal", type, card(base, 14, 2, line, 18))
+	t.set_stylebox("hover", type, card(hover, 14, 2, line, 18))
+	var pr := card(base.darkened(0.08), 14, 2, line, 18)
+	pr.shadow_offset = Vector2(0, 1)
+	t.set_stylebox("pressed", type, pr)
+	var dis := sb(Color(base, base.a * 0.45), 14, 2, Color(line, 0.3), 18)
+	t.set_stylebox("disabled", type, dis)
+	var f := sb(Color.TRANSPARENT, 16, 3, focus, 18)
 	f.draw_center = false
-	f.set_expand_margin_all(3)
+	f.set_expand_margin_all(4)
 	t.set_stylebox("focus", type, f)
+
+
+static func _button_fonts(t: Theme, type: String, normal: Color, hover: Color, pressed: Color) -> void:
+	t.set_color("font_color", type, normal)
+	t.set_color("font_hover_color", type, hover)
+	t.set_color("font_pressed_color", type, pressed)
+	t.set_color("font_focus_color", type, hover)
+	t.set_color("font_hover_pressed_color", type, pressed)
+	t.set_color("font_disabled_color", type, Color(normal, 0.45))
 
 
 # --- Factories ----------------------------------------------------------------
@@ -150,16 +181,19 @@ static func label(text: String, size: int = FS_BODY, color: Color = TEXT, align:
 	return l
 
 
-static func title(text: String, size: int = FS_TITLE, color: Color = GOLD) -> Label:
+static func title(text: String, size: int = FS_TITLE, color: Color = INK) -> Label:
 	var l := label(text, size, color, HORIZONTAL_ALIGNMENT_CENTER)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
-	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_font_override("font", FONT_TITLE)
+	# Paper halo keeps hand-lettered titles readable over the landscape.
+	l.add_theme_color_override("font_outline_color", Color(BG, 0.85))
+	l.add_theme_constant_override("outline_size", 8)
 	return l
 
 
 static func panel(color: Color = PANEL, radius: int = 22, pad: int = 20, border_color: Color = PANEL_LINE) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sb(color, radius, 1 if border_color.a > 0.0 else 0, border_color, pad))
+	var st := card(color, mini(radius, 16), 2 if border_color.a > 0.0 else 0, border_color, pad)
+	p.add_theme_stylebox_override("panel", st)
 	return p
 
 

@@ -5,18 +5,18 @@ extends Node
 
 const RARITIES := ["common", "uncommon", "rare", "legendary"]
 const RARITY_COLORS := {
-	"common": Color("#b8b2c8"),
-	"uncommon": Color("#5ec98a"),
-	"rare": Color("#4f86e8"),
-	"legendary": Color("#e0b85a"),
+	"common": Color("#8a8172"),
+	"uncommon": Color("#4c8a37"),
+	"rare": Color("#2f6fb0"),
+	"legendary": Color("#c2412d"),
 }
 const RELIC_PRICES := {"common": 32, "uncommon": 48, "rare": 70, "legendary": 110}
 const UPGRADE_PRICES := {"common": 22, "uncommon": 32, "rare": 48, "legendary": 60}
 
 const BOARD_THEMES := {
-	"classic": {"name": "Classic Parchment", "paper": "#f4ead5", "paper_alt": "#ece0c6", "line": "#cdbd9c", "bold": "#8c7a5a",
-		"fill": "#3b2a66", "fill_hi": "#6a4fc0", "mark": "#9a8a72", "clue_bg": "#e9dcc0", "clue_text": "#2a2140",
-		"clue_done": "#b5a78a", "highlight": "#d9c9f5", "error": "#d64a5a", "frame": "#e0b85a"},
+	"classic": {"name": "Field Journal", "paper": "#fbf6e6", "paper_alt": "#f3ead2", "line": "#d6c7a3", "bold": "#5e5240",
+		"fill": "#2d3a4f", "fill_hi": "#4f74a3", "mark": "#8a7d66", "clue_bg": "#efe4c8", "clue_text": "#2b2722",
+		"clue_done": "#bdb093", "highlight": "#d3e4ef", "error": "#c2412d", "frame": "#3a342c"},
 	"midnight": {"name": "Midnight", "paper": "#1f2638", "paper_alt": "#242c42", "line": "#34405e", "bold": "#5a6a96",
 		"fill": "#7fb2ff", "fill_hi": "#c4dcff", "mark": "#5d6b8f", "clue_bg": "#182030", "clue_text": "#dfe8ff",
 		"clue_done": "#4c5878", "highlight": "#34497c", "error": "#ff6b7a", "frame": "#4f86e8"},

@@ -169,7 +169,7 @@ static func item_row(icon: Control, name_text: String, desc: String, color: Colo
 	row.add_child(icon)
 	var v := UIKit.vbox(2)
 	UIKit.expand(v)
-	v.add_child(UIKit.label(name_text, UIKit.FS_BODY, color.lightened(0.2)))
+	v.add_child(UIKit.label(name_text, UIKit.FS_BODY, color.darkened(0.2)))
 	v.add_child(UIKit.label(desc, UIKit.FS_SMALL, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 	row.add_child(v)
 	return row

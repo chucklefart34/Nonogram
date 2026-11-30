@@ -178,8 +178,9 @@ func _draw() -> void:
 
 	# Paper
 	var frame := UIKit.sb(colors["paper"], int(_cs * 0.35), maxi(2, int(_cs * 0.08)), colors["frame"], 0)
-	frame.shadow_color = Color(0, 0, 0, 0.45)
-	frame.shadow_size = int(_cs * 0.4)
+	frame.shadow_color = Color(UIKit.INK, 0.22)
+	frame.shadow_size = 1
+	frame.shadow_offset = Vector2(0, maxf(3.0, _cs * 0.1))
 	draw_style_box(frame, _board_rect.grow(_cs * 0.18))
 
 	var grid_size := Vector2(p.width, p.height) * _cs
@@ -222,7 +223,11 @@ func _draw() -> void:
 				var inset := _cs * 0.06
 				var rr := Rect2(r.get_center() - (r.size * 0.5 - Vector2(inset, inset)) * k, (r.size - Vector2(inset, inset) * 2.0) * k)
 				draw_rect(rr, col)
-				draw_rect(Rect2(rr.position, Vector2(rr.size.x, rr.size.y * 0.18)), Color(1, 1, 1, 0.08))
+				# Watercolour wash: per-cell tone variation and pigment pooling at the edges.
+				var h := float((i * 7919 + 13) % 97) / 97.0
+				draw_rect(rr, Color(colors["paper"], 0.06 + h * 0.1))
+				draw_rect(rr.grow(-0.5), Color(col.darkened(0.35), 0.45), false, maxf(1.0, _cs * 0.045))
+				draw_rect(Rect2(rr.position + rr.size * Vector2(0.15, 0.12), rr.size * Vector2(0.4, 0.22)), Color(1, 1, 1, 0.07 + h * 0.05))
 				if is_bonus:
 					# Upgrade-placed cell: bright border + spark so it reads as a gift.
 					draw_rect(rr.grow(-_cs * 0.04), Color(col.lightened(0.45), 0.9), false, maxf(1.5, _cs * 0.06))

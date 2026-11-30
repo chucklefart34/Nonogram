@@ -10,7 +10,7 @@ func build() -> void:
 	Game.main.set_bg_tint(UIKit.GOLD if won else UIKit.RED)
 	var v := page(1100.0 if wide else 860.0, 14)
 	var heading := "VICTORY" if won else ("RUN ABANDONED" if bool(s.get("abandoned", false)) else "THE INK RUNS DRY")
-	v.add_child(UIKit.title(heading, UIKit.FS_HUGE - (0 if won else 14), UIKit.GOLD if won else UIKit.RED.lightened(0.2)))
+	v.add_child(UIKit.title(heading, UIKit.FS_HUGE - (0 if won else 14), UIKit.GOLD if won else UIKit.RED.darkened(0.2)))
 	var cls: Dictionary = DB.class_def(str(s.get("class_id", "apprentice")))
 	var sub := "%s  ·  reached %s" % [cls.get("name", ""), s.get("stage_name", "")]
 	if str(s.get("mode", "")) == "daily":
@@ -22,7 +22,7 @@ func build() -> void:
 	v.add_child(UIKit.label(sub, UIKit.FS_BODY, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER, true))
 
 	var content := UIKit.vbox(14)
-	var score_l := UIKit.title("%d" % int(s.get("score", 0)), UIKit.FS_HUGE, UIKit.CREAM)
+	var score_l := UIKit.title("%d" % int(s.get("score", 0)), UIKit.FS_HUGE, UIKit.INK)
 	content.add_child(score_l)
 	content.add_child(UIKit.label("final score" + ("  ·  new daily best!" if bool(s.get("new_daily_best", false)) else ""), UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
 
@@ -45,12 +45,12 @@ func build() -> void:
 	UIKit.expand(lp, true, false)
 	var lv := UIKit.vbox(6)
 	lp.add_child(lv)
-	lv.add_child(UIKit.label("Lumens Earned", UIKit.FS_LARGE, Color("#9fd0ff")))
+	lv.add_child(UIKit.label("Lumens Earned", UIKit.FS_LARGE, UIKit.BLUE))
 	for l in s.get("lumen_lines", []):
 		lv.add_child(_row(str(l[0]), "+%d" % int(l[1])))
 	var tot := UIKit.hbox(10)
 	tot.add_child(GameIcon.make("lumen", 40))
-	var tl := UIKit.label("+%d Lumens" % int(s.get("lumens", 0)), UIKit.FS_TITLE - 8, Color("#9fd0ff"))
+	var tl := UIKit.label("+%d Lumens" % int(s.get("lumens", 0)), UIKit.FS_TITLE - 8, UIKit.BLUE)
 	tot.add_child(tl)
 	lv.add_child(tot)
 	lv.add_child(UIKit.label("Total: %d Lumens" % Game.profile.lumens, UIKit.FS_SMALL, UIKit.TEXT_DIM))

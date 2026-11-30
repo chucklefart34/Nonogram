@@ -24,7 +24,7 @@ static func make(title_text: String, body_text: String, accent_color: Color, ico
 		row.add_child(icon)
 	c.content = UIKit.vbox(6)
 	c.content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var t := UIKit.label(title_text, UIKit.FS_LARGE, accent_color.lightened(0.25))
+	var t := UIKit.label(title_text, UIKit.FS_LARGE, accent_color.darkened(0.25))
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	c.content.add_child(t)
 	if not body_text.is_empty():
@@ -61,9 +61,9 @@ func _refresh() -> void:
 	if disabled:
 		bg = Color(UIKit.PANEL, 0.6)
 		border = Color(UIKit.PANEL_LINE, 0.5)
-	var s := UIKit.sb(bg, 22, 3 if hot else 2, border, 20)
-	s.shadow_color = Color(accent, 0.25) if hot else Color(0, 0, 0, 0.3)
-	s.shadow_size = 14 if hot else 6
+	var s := UIKit.card(bg, 16, 3 if hot else 2, border if hot else UIKit.PANEL_LINE, 20)
+	s.shadow_color = Color(accent, 0.35) if hot else Color(UIKit.INK, 0.18)
+	s.shadow_offset = Vector2(0, 6 if hot else 4)
 	add_theme_stylebox_override("panel", s)
 	modulate = Color(1, 1, 1, 0.55) if disabled else Color.WHITE
 

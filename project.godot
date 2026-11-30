@@ -17,9 +17,9 @@ run/main_scene="res://scenes/main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Inkbound"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-boot_splash/bg_color=Color(0.0705882, 0.0588235, 0.101961, 1)
+boot_splash/bg_color=Color(0.937255, 0.901961, 0.811765, 1)
 boot_splash/show_image=false
-config/icon="res://icon.svg"
+config/icon="res://icon.png"
 
 [autoload]
 

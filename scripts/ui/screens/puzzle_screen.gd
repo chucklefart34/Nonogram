@@ -297,7 +297,7 @@ func _title_color() -> Color:
 	if session.is_boss():
 		return Color(str(session.boss.get("color", "#e0b85a")))
 	if session.node_type() == "elite":
-		return UIKit.RED.lightened(0.2)
+		return UIKit.RED.darkened(0.2)
 	return UIKit.TEXT
 
 
@@ -548,7 +548,7 @@ func _maybe_intro() -> void:
 		var col := Color(str(b.get("color", "#e0b85a")))
 		ov2.body.add_child(UIKit.label("BOSS ENCOUNTER", UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
 		ov2.body.add_child(UIKit.title(str(b.get("name", "Boss")), UIKit.FS_HUGE - 12, col))
-		ov2.body.add_child(UIKit.label(str(b.get("title", "")), UIKit.FS_LARGE, col.lightened(0.3), HORIZONTAL_ALIGNMENT_CENTER))
+		ov2.body.add_child(UIKit.label(str(b.get("title", "")), UIKit.FS_LARGE, col.darkened(0.3), HORIZONTAL_ALIGNMENT_CENTER))
 		ov2.body.add_child(UIKit.label(str(b.get("desc", "")), UIKit.FS_BODY, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER, true))
 		ov2.body.add_child(UIKit.button("Face the boss", ov2.close, "GoldButton", 96))
 		Game.main.push_overlay(ov2)
@@ -706,7 +706,7 @@ func _show_result(res: Dictionary, animate: bool) -> void:
 			bits.append("%s +%d" % [e["label"], int(round(float(e["amount"])))])
 		if float(res.get("bonus", 1.0)) > 1.0:
 			bits.append("damage x%.2f" % float(res["bonus"]))
-		v.add_child(UIKit.label("  ·  ".join(bits), UIKit.FS_SMALL, UIKit.PURPLE.lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, true))
+		v.add_child(UIKit.label("  ·  ".join(bits), UIKit.FS_SMALL, UIKit.PURPLE.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER, true))
 	v.add_child(UIKit.label("%s  (par %s)" % [UIKit.format_time(float(res["time"])), UIKit.format_time(float(res["par"]))],
 		UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	var note := ""
@@ -769,6 +769,6 @@ func _on_bonus_placed(indices: Array, color: String, label: String) -> void:
 	var c := Color(color)
 	var i: int = indices[0]
 	var pos := board.cell_center_global(i) - get_global_rect().position
-	toasts.float_text("+%s" % label if indices.size() == 1 else "+%d %s" % [indices.size(), label], pos, c.lightened(0.2), UIKit.FS_BODY)
+	toasts.float_text("+%s" % label if indices.size() == 1 else "+%d %s" % [indices.size(), label], pos, c.darkened(0.2), UIKit.FS_BODY)
 	AudioManager.play("coin", 1.1, -4.0)
 	Haptics.medium()

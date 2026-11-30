@@ -1,22 +1,22 @@
 {
   "_doc": "Boss encounters. 'stages' lists which stage indices (0-based) can roll this boss.",
   "bosses": [
-    {"id": "collector", "name": "The Collector", "title": "Hoarder of Pages", "color": "#5ec98a", "stages": [0, 2],
+    {"id": "collector", "name": "The Collector", "title": "Hoarder of Pages", "color": "#4c8a37", "stages": [0, 2],
      "desc": "Demands three puzzles in a row before it yields.",
      "parts": 3, "size_bonus": -2, "modifiers": [], "coins": 18},
-    {"id": "clockmaker", "name": "The Clockmaker", "title": "Keeper of Hours", "color": "#4f86e8", "stages": [0, 1, 2],
+    {"id": "clockmaker", "name": "The Clockmaker", "title": "Keeper of Hours", "color": "#2f6fb0", "stages": [0, 1, 2],
      "desc": "A ticking timer. Every completed line winds the clock back 4 seconds.",
      "parts": 1, "size_bonus": 0, "modifiers": ["rush"], "time_factor": 0.85, "line_time_bonus": 4, "coins": 20},
-    {"id": "trickster", "name": "The Trickster", "title": "Smudger of Ink", "color": "#d65ad6", "stages": [1, 2],
+    {"id": "trickster", "name": "The Trickster", "title": "Smudger of Ink", "color": "#7a3d8f", "stages": [1, 2],
      "desc": "Shuffles which clue lines are reversed every 20 seconds, and hides a few in fog.",
      "parts": 1, "size_bonus": 0, "modifiers": ["inverted", "fog"], "trickster_interval": 20, "coins": 22},
-    {"id": "corrupted", "name": "The Corrupted Grid", "title": "Rot in the Lattice", "color": "#e05a6a", "stages": [1, 2],
+    {"id": "corrupted", "name": "The Corrupted Grid", "title": "Rot in the Lattice", "color": "#c2412d", "stages": [1, 2],
      "desc": "Seals many cells and makes every penalized mistake cost 2 hearts.",
      "parts": 1, "size_bonus": 0, "modifiers": ["locked", "heavy"], "locked_fraction": 0.5, "coins": 24},
-    {"id": "archivist", "name": "The Archivist", "title": "Warden of the Stacks", "color": "#e0b85a", "stages": [2],
+    {"id": "archivist", "name": "The Archivist", "title": "Warden of the Stacks", "color": "#a8701a", "stages": [2],
      "desc": "An oversized puzzle with fogged and reversed clues.",
      "parts": 1, "size_bonus": 2, "modifiers": ["fog", "inverted"], "coins": 28},
-    {"id": "grand_weaver", "name": "The Grand Weaver", "title": "Author of the Grid", "color": "#8a63e0", "stages": [3],
+    {"id": "grand_weaver", "name": "The Grand Weaver", "title": "Author of the Grid", "color": "#2f5d8a", "stages": [3],
      "desc": "The final page. Fog, sealed cells and a slow-burning timer.",
      "parts": 1, "size_bonus": 0, "modifiers": ["fog", "locked", "rush"], "time_factor": 1.4, "line_time_bonus": 3, "locked_fraction": 0.25, "coins": 40}
   ]

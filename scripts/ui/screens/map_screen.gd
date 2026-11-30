@@ -3,13 +3,13 @@ extends BaseScreen
 ## next encounter (risk/reward routing).
 
 const NODE_INFO := {
-	"puzzle": {"title": "Puzzle", "letter": "P", "color": "#8a63e0"},
-	"elite": {"title": "Elite Puzzle", "letter": "E", "color": "#e05a6a"},
-	"boss": {"title": "Boss", "letter": "B", "color": "#e0b85a"},
-	"shop": {"title": "Shop", "letter": "$", "color": "#5ec98a"},
-	"event": {"title": "Unknown Event", "letter": "?", "color": "#4f86e8"},
-	"rest": {"title": "Campfire", "letter": "R", "color": "#f0a83a"},
-	"challenge": {"title": "Challenge", "letter": "!", "color": "#d65ad6"},
+	"puzzle": {"title": "Puzzle", "letter": "P", "color": "#2f5d8a"},
+	"elite": {"title": "Elite Puzzle", "letter": "E", "color": "#c2412d"},
+	"boss": {"title": "Boss", "letter": "B", "color": "#a8701a"},
+	"shop": {"title": "Shop", "letter": "$", "color": "#4c8a37"},
+	"event": {"title": "Unknown Event", "letter": "?", "color": "#3f7fb8"},
+	"rest": {"title": "Campfire", "letter": "R", "color": "#d9822b"},
+	"challenge": {"title": "Challenge", "letter": "!", "color": "#7a3d8f"},
 }
 
 var hud: HudBar
@@ -240,14 +240,14 @@ class MapTrack:
 		var pad := 50.0
 		var y := size.y * 0.5
 		var step_w := (size.x - pad * 2.0) / float(maxi(1, n - 1))
-		draw_line(Vector2(pad, y), Vector2(size.x - pad, y), Color(1, 1, 1, 0.12), 4.0)
-		draw_line(Vector2(pad, y), Vector2(pad + step_w * run.step, y), UIKit.GOLD_DIM, 4.0)
+		draw_line(Vector2(pad, y), Vector2(size.x - pad, y), Color(UIKit.INK, 0.18), 3.0)
+		draw_line(Vector2(pad, y), Vector2(pad + step_w * run.step, y), UIKit.GOLD, 4.0)
 		var font := get_theme_default_font()
 		for i in n:
 			var c := Vector2(pad + step_w * i, y)
 			var opts: Array = run.map[i]
 			var letter := "?"
-			var col := Color(1, 1, 1, 0.25)
+			var col := Color(UIKit.INK, 0.2)
 			var r := 20.0
 			if i < run.step and i < run.path.size():
 				var t := str(run.path[i])
@@ -264,6 +264,7 @@ class MapTrack:
 				r = maxf(r, 26.0)
 			draw_circle(c, r + 3.0, UIKit.BG)
 			draw_circle(c, r, col)
+			draw_arc(c, r, 0, TAU, 32, Color(UIKit.INK, 0.7), 2.0, true)
 			if i == run.step:
 				draw_arc(c, r + 7.0, 0, TAU, 32, Color(UIKit.GOLD, 0.4), 3.0, true)
 			var fs := 24
