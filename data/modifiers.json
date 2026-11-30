@@ -1,0 +1,21 @@
+{
+  "_doc": "Puzzle modifiers. Every modifier keeps the puzzle logically solvable (see PuzzleSession).",
+  "modifiers": [
+    {"id": "fog", "name": "Fog", "glyph": "FG", "min_stage": 0, "weight": 10, "coins": 4,
+     "desc": "Some clues are hidden. The puzzle stays solvable without them.", "params": {"fraction": 0.2}},
+    {"id": "rush", "name": "Rush", "glyph": "RU", "min_stage": 0, "weight": 8, "coins": 5,
+     "desc": "Beat the timer. Each time it runs out you lose a heart.", "params": {"time_factor": 1.0}},
+    {"id": "fragile", "name": "Fragile", "glyph": "FR", "min_stage": 1, "weight": 7, "coins": 6,
+     "desc": "No free mistakes: every mistake costs a heart.", "params": {}},
+    {"id": "inverted", "name": "Inverted", "glyph": "IN", "min_stage": 0, "weight": 8, "coins": 3,
+     "desc": "Some clue lines are shown in reverse order (flagged with a red notch).", "params": {"fraction": 0.3}},
+    {"id": "locked", "name": "Locked Cells", "glyph": "LK", "min_stage": 1, "weight": 7, "coins": 4,
+     "desc": "Sealed cells open once the rest of their row or column is resolved.", "params": {"fraction": 0.34}},
+    {"id": "heavy", "name": "Heavy Ink", "glyph": "HV", "min_stage": 2, "weight": 5, "coins": 6,
+     "desc": "Penalized mistakes cost 2 hearts.", "params": {}},
+    {"id": "perfect_run", "name": "Perfect Run", "glyph": "PR", "min_stage": 0, "weight": 6, "coins": 0,
+     "desc": "Finish without a penalized mistake for +15 coins.", "params": {"bonus": 15}},
+    {"id": "double_trouble", "name": "Double Trouble", "glyph": "DT", "min_stage": 1, "weight": 4, "coins": 0, "elite_only": true,
+     "desc": "Solve two puzzles back to back. Base rewards are doubled.", "params": {"parts": 2}}
+  ]
+}

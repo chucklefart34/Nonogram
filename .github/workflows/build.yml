@@ -1,0 +1,115 @@
+name: Test & Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_RELEASE: "stable"
+
+jobs:
+  test-and-windows:
+    name: Tests + Windows export
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}
+
+      - name: Download Godot and export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          V="${GODOT_VERSION}-${GODOT_RELEASE}"
+          BASE="https://github.com/godotengine/godot/releases/download/${V}"
+          mkdir -p ~/godot && cd ~/godot
+          wget -q "${BASE}/Godot_v${V}_linux.x86_64.zip"
+          unzip -q "Godot_v${V}_linux.x86_64.zip"
+          mv "Godot_v${V}_linux.x86_64" godot
+          chmod +x godot
+          wget -q "${BASE}/Godot_v${V}_export_templates.tpz"
+          unzip -q "Godot_v${V}_export_templates.tpz"
+          TDIR=~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}
+          mkdir -p "$TDIR"
+          mv templates/* "$TDIR/"
+          rm -f *.zip *.tpz
+
+      - name: Import project
+        run: ~/godot/godot --headless --path . --import || true
+
+      - name: Run tests
+        run: ~/godot/godot --headless --path . res://tests/test_runner.tscn
+
+      - name: Export Windows build
+        run: |
+          mkdir -p build/windows
+          ~/godot/godot --headless --path . --export-release "Windows Desktop" build/windows/Inkbound.exe
+          test -f build/windows/Inkbound.exe
+          cp LICENSE README.md build/windows/
+          cp docs/CONTROLS.md build/windows/CONTROLS.md
+          cd build && zip -r Inkbound-windows-x64.zip windows
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inkbound-windows-x64
+          path: build/Inkbound-windows-x64.zip
+
+      - name: Attach to GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/Inkbound-windows-x64.zip
+
+  ios-xcode-project:
+    name: iOS Xcode project (optional)
+    runs-on: macos-latest
+    # Only runs when you've added the IOS_TEAM_ID repository secret.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    env:
+      IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        run: |
+          if [ -z "$IOS_TEAM_ID" ]; then echo "IOS_TEAM_ID secret not set; skipping."; exit 1; fi
+      - name: Download Godot and export templates
+        run: |
+          set -e
+          V="${GODOT_VERSION}-${GODOT_RELEASE}"
+          BASE="https://github.com/godotengine/godot/releases/download/${V}"
+          curl -sL -o godot.zip "${BASE}/Godot_v${V}_macos.universal.zip"
+          unzip -q godot.zip
+          curl -sL -o templates.tpz "${BASE}/Godot_v${V}_export_templates.tpz"
+          unzip -q templates.tpz
+          TDIR="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}"
+          mkdir -p "$TDIR"
+          mv templates/* "$TDIR/"
+      - name: Configure preset
+        run: |
+          sed -i '' "s/application\/app_store_team_id=\"\"/application\/app_store_team_id=\"${IOS_TEAM_ID}\"/" export_presets.cfg
+          if [ -n "$IOS_BUNDLE_ID" ]; then
+            sed -i '' "s/com.example.inkbound/${IOS_BUNDLE_ID}/" export_presets.cfg
+          fi
+      - name: Export Xcode project
+        run: |
+          mkdir -p build/ios
+          ./Godot.app/Contents/MacOS/Godot --headless --path . --import || true
+          ./Godot.app/Contents/MacOS/Godot --headless --path . --export-release "iOS" build/ios/Inkbound.ipa
+      - name: Upload Xcode project
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inkbound-ios-xcode
+          path: build/ios

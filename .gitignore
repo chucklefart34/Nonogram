@@ -1,0 +1,43 @@
+# Godot 4 cache & editor data (also holds export_credentials.cfg)
+.godot/
+*.translation
+export_credentials.cfg
+
+# Build output
+/build/
+/export/
+*.exe
+*.pck
+*.zip
+*.ipa
+*.apk
+*.xcarchive
+
+# Xcode / Apple signing - never commit these
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.cer
+*.certSigningRequest
+*.keychain
+
+# Mono/.NET (if C# is ever added)
+.mono/
+data_*/
+mono_crash.*.json
+*.csproj.user
+
+# Secrets
+.env
+*.key
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+.vscode/
+.idea/

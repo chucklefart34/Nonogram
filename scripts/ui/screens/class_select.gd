@@ -1,0 +1,114 @@
+extends BaseScreen
+## Choose a class (and Heat level) before a run.
+
+var _selected := "apprentice"
+var _heat := 0
+var _cards := {}
+var _start: Button
+var _heat_label: Label
+var _heat_desc: Label
+
+
+func build() -> void:
+	var mode := str(params.get("mode", "standard"))
+	var v := page(1300.0 if wide else 900.0, 16)
+	v.add_child(header("Choose Your Scribe" if mode != "endless" else "Endless: Choose Your Scribe", on_back))
+
+	var grid := GridContainer.new()
+	grid.columns = 2 if wide else 1
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 14)
+	_cards.clear()
+	for id in DB.class_order:
+		var d: Dictionary = DB.class_def(id)
+		var available: bool = Game.profile.class_available(id)
+		var body := str(d.get("desc", ""))
+		for perk in d.get("perks", []):
+			body += "\n•  " + str(perk)
+		var footer := ""
+		if not available:
+			var u: Dictionary = DB.unlock(str(d.get("unlock", "")))
+			footer = "Locked: unlock in Collection (%d Lumens)" % int(u.get("cost", 0))
+		elif int(Game.profile.wins_by_class.get(id, 0)) > 0:
+			footer = "Wins: %d" % int(Game.profile.wins_by_class[id])
+		var icon := _medallion(str(d.get("name", "?")), Color(str(d.get("color", "#b8b2c8"))))
+		var card := ChoiceCard.make(str(d.get("name", id)), body, Color(str(d.get("color", "#b8b2c8"))), icon, footer)
+		UIKit.expand(card)
+		card.disabled = not available
+		card.pressed.connect(_select.bind(str(id)))
+		grid.add_child(card)
+		_cards[id] = card
+	v.add_child(UIKit.scroll(grid))
+
+	if Game.profile.heat_available() and mode != "daily":
+		var hp := UIKit.panel(UIKit.PANEL, 20, 16)
+		var hv := UIKit.vbox(6)
+		var row := UIKit.hbox(12)
+		var minus := UIKit.button("-", func() -> void: _set_heat(_heat - 1), "Button", 72)
+		minus.custom_minimum_size.x = 84
+		var plus := UIKit.button("+", func() -> void: _set_heat(_heat + 1), "Button", 72)
+		plus.custom_minimum_size.x = 84
+		_heat_label = UIKit.label("", UIKit.FS_LARGE, UIKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		UIKit.expand(_heat_label)
+		_heat_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(minus)
+		row.add_child(_heat_label)
+		row.add_child(plus)
+		hv.add_child(row)
+		_heat_desc = UIKit.label("", UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+		hv.add_child(_heat_desc)
+		hp.add_child(hv)
+		v.add_child(hp)
+		_set_heat(_heat)
+
+	_start = UIKit.button("Begin Run", _begin, "PrimaryButton", 100)
+	v.add_child(_start)
+	_select(_selected)
+
+
+func _medallion(name_text: String, color: Color) -> RelicIcon:
+	var r := RelicIcon.new()
+	var words := name_text.replace("The ", "").split(" ")
+	r.glyph = str(words[0]).substr(0, 2).to_upper() if words.size() > 0 else "?"
+	r.ring = color
+	r.custom_minimum_size = Vector2(76, 76)
+	return r
+
+
+func _select(id: String) -> void:
+	if not Game.profile.class_available(id):
+		return
+	_selected = id
+	for k in _cards:
+		var c: ChoiceCard = _cards[k]
+		c.accent = Color(str(DB.class_def(str(k)).get("color", "#ffffff")))
+		if k == id:
+			c.accent = UIKit.GOLD
+		c._refresh()
+	if _start != null:
+		_start.text = "Begin Run as %s" % str(DB.class_def(id).get("name", id))
+
+
+func _set_heat(h: int) -> void:
+	_heat = clampi(h, 0, Game.profile.max_heat)
+	if _heat_label == null:
+		return
+	_heat_label.text = "Heat %d  (max %d)" % [_heat, Game.profile.max_heat]
+	var lines := []
+	for hl in DB.heat_levels:
+		if int(hl.get("level", 0)) <= _heat:
+			lines.append(str(hl.get("desc", "")))
+	_heat_desc.text = "No extra challenge. Win a run to unlock Heat 1." if _heat == 0 and Game.profile.max_heat == 0 \
+		else ("Standard difficulty." if _heat == 0 else " ".join(lines) + "  Lumens +%d%%." % (_heat * 25))
+
+
+func _begin() -> void:
+	Game.new_run(_selected, str(params.get("mode", "standard")), _heat)
+
+
+func default_focus() -> Control:
+	return _start
+
+
+func on_back() -> void:
+	Game.goto("menu")

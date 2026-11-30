@@ -1,0 +1,94 @@
+class_name RelicIcon
+extends Control
+## A rarity-ringed medallion with a two-letter glyph. Shows a tooltip with the
+## item's description on desktop hover; emits `pressed` on click/tap.
+
+signal pressed
+
+var glyph := "?"
+var ring := Color.WHITE
+var fill := UIKit.PANEL_HI
+var square := false
+var dim := false
+
+
+static func for_relic(id: String, s: float = 56.0) -> RelicIcon:
+	var d: Dictionary = DB.relic(id)
+	var r := RelicIcon.new()
+	r.glyph = str(d.get("glyph", id.substr(0, 2).to_upper()))
+	r.ring = DB.rarity_color(str(d.get("rarity", "common")))
+	r.custom_minimum_size = Vector2(s, s)
+	r.tooltip_text = "%s (%s)\n%s" % [d.get("name", id), str(d.get("rarity", "")).capitalize(), d.get("desc", "")]
+	return r
+
+
+static func for_upgrade(id: String, s: float = 56.0) -> RelicIcon:
+	var d: Dictionary = DB.upgrade(id)
+	var r := RelicIcon.new()
+	r.glyph = str(d.get("name", "?")).substr(0, 2).to_upper()
+	r.ring = DB.rarity_color(str(d.get("rarity", "common")))
+	r.fill = UIKit.PURPLE_DARK
+	r.square = true
+	r.custom_minimum_size = Vector2(s, s)
+	r.tooltip_text = "%s\n%s" % [d.get("name", id), d.get("desc", "")]
+	return r
+
+
+static func for_consumable(id: String, s: float = 56.0) -> RelicIcon:
+	var d: Dictionary = DB.consumable(id)
+	var r := RelicIcon.new()
+	r.glyph = str(d.get("glyph", "?"))
+	r.ring = UIKit.BLUE
+	r.fill = Color("#1d2c4a")
+	r.square = true
+	r.custom_minimum_size = Vector2(s, s)
+	r.tooltip_text = "%s\n%s" % [d.get("name", id), d.get("desc", "")]
+	return r
+
+
+static func for_modifier(id: String, s: float = 44.0) -> RelicIcon:
+	var d: Dictionary = DB.modifier(id)
+	var r := RelicIcon.new()
+	r.glyph = str(d.get("glyph", "?"))
+	r.ring = UIKit.RED.lerp(UIKit.GOLD, 0.3)
+	r.fill = Color("#3a1d28")
+	r.square = true
+	r.custom_minimum_size = Vector2(s, s)
+	r.tooltip_text = "%s\n%s" % [d.get("name", id), d.get("desc", "")]
+	return r
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_entered.connect(func() -> void: _hover(true))
+	mouse_exited.connect(func() -> void: _hover(false))
+
+
+func _hover(on: bool) -> void:
+	pivot_offset = size / 2.0
+	var tw := create_tween()
+	tw.tween_property(self, "scale", Vector2(1.08, 1.08) if on else Vector2.ONE, 0.1)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		pressed.emit()
+		accept_event()
+
+
+func _draw() -> void:
+	var s := minf(size.x, size.y)
+	var c := size / 2.0
+	var r := s * 0.5
+	var a := 0.45 if dim else 1.0
+	if square:
+		var rect := Rect2(c - Vector2(r, r) * 0.92, Vector2(r, r) * 1.84)
+		draw_style_box(UIKit.sb(Color(fill, a), int(r * 0.35), maxi(2, int(s * 0.06)), Color(ring, a), 0), rect)
+	else:
+		draw_circle(c, r * 0.96, Color(ring, a))
+		draw_circle(c, r * 0.84, Color(fill, a))
+		draw_arc(c, r * 0.72, -PI * 0.9, -PI * 0.35, 16, Color(1, 1, 1, 0.18 * a), maxf(1.5, s * 0.04), true)
+	var font := get_theme_default_font()
+	var fs := int(s * 0.36)
+	var ts := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
+	draw_string(font, Vector2(c.x - ts.x / 2.0, c.y + fs * 0.36), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UIKit.CREAM, a))

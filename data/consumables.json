@@ -1,0 +1,15 @@
+{
+  "_doc": "Consumables are single-use items held in limited slots. 'needs' restricts where they can be used.",
+  "consumables": [
+    {"id": "clarity_flask", "name": "Clarity Flask", "glyph": "CF", "price": 15, "needs": "puzzle",
+     "desc": "Reveal 3 correct cells.", "do": "reveal", "amount": 3},
+    {"id": "eraser_block", "name": "Eraser Block", "glyph": "EB", "price": 14, "needs": "puzzle",
+     "desc": "Your next 2 mistakes this puzzle are forgiven.", "do": "forgive", "amount": 2},
+    {"id": "sand_glass", "name": "Sand Glass", "glyph": "SG", "price": 10, "needs": "timer",
+     "desc": "Add 45 seconds to the timer.", "do": "add_time", "amount": 45},
+    {"id": "line_seer", "name": "Line Seer", "glyph": "LS", "price": 20, "needs": "puzzle",
+     "desc": "Solve a random unfinished line.", "do": "solve_line", "amount": 1},
+    {"id": "healing_ink", "name": "Healing Ink", "glyph": "HI", "price": 12, "needs": "any",
+     "desc": "Restore 1 heart.", "do": "heal", "amount": 1}
+  ]
+}

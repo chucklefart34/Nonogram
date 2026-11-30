@@ -1,0 +1,30 @@
+{
+  "_doc": "Starting archetypes. 'base' sets starting resources; stats/triggers work exactly like relics.",
+  "classes": [
+    {"id": "apprentice", "name": "The Apprentice", "color": "#b8b2c8",
+     "desc": "A steady, balanced start for learning the craft.",
+     "perks": ["5 hearts, 2 free mistakes per puzzle", "2 hints, 10 coins"],
+     "base": {"hearts": 5, "hints": 2, "coins": 10}, "stats": {}, "start_relics": []},
+    {"id": "scholar", "name": "The Scholar", "color": "#4f86e8", "unlock": "class_scholar",
+     "desc": "Wins through knowledge. Thrives on large, difficult puzzles.",
+     "perks": ["Starts with 4 hints, +1 hint every stage", "+8 coins on puzzles of 100+ cells", "4 hearts"],
+     "base": {"hearts": 4, "hints": 4, "coins": 10}, "stats": {"hints_per_stage": 1},
+     "triggers": [{"on": "puzzle_complete", "if": {"min_cells": 100}, "do": "coins", "amount": 8}],
+     "start_relics": []},
+    {"id": "gambler", "name": "The Gambler", "color": "#5ec98a", "unlock": "class_gambler",
+     "desc": "Coin rewards swing from 0.5x to 2x. Fortune favours the bold.",
+     "perks": ["Coin rewards are randomized (0.5x - 2x)", "Starts with Fortune Cookie + Lucky luck", "25 coins"],
+     "base": {"hearts": 5, "hints": 2, "coins": 25}, "stats": {"luck": 1, "coin_variance": 1},
+     "start_relics": ["fortune_cookie"]},
+    {"id": "perfectionist", "name": "The Perfectionist", "color": "#e0b85a", "unlock": "class_perfectionist",
+     "desc": "Every stroke must be flawless. Huge payouts for perfect puzzles.",
+     "perks": ["Only 1 free mistake per puzzle", "Perfect bonuses doubled, streaks build faster", "Starts with Golden Pencil"],
+     "base": {"hearts": 4, "hints": 1, "coins": 10}, "stats": {"mistake_tolerance": -1, "perfect_bonus_mult": 1, "streak_mult": 0.5},
+     "start_relics": ["golden_pencil"]},
+    {"id": "speedrunner", "name": "The Speedrunner", "color": "#e05a6a", "unlock": "class_speedrunner",
+     "desc": "Races the clock. Timed encounters are a gold mine.",
+     "perks": ["Speed bonuses doubled", "+50% coins from timed puzzles", "Starts with Pocket Watch"],
+     "base": {"hearts": 4, "hints": 2, "coins": 10}, "stats": {"speed_bonus_mult": 1, "timed_coin_mult": 0.5},
+     "start_relics": ["pocket_watch"]}
+  ]
+}

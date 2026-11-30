@@ -1,0 +1,672 @@
+class_name PuzzleSession
+extends RefCounted
+## Rules for one puzzle encounter (which may contain several parts, e.g. the
+## Collector boss or Double Trouble). Pure logic: the UI drives it through
+## act()/use_hint()/tick() and listens to its signals. Platform independent.
+
+signal cells_changed(indices: Array)
+signal mistake_made(index: int, penalized: bool, forgiven: bool)
+signal line_completed(is_row: bool, idx: int)
+signal clues_changed
+signal resources_changed
+signal toast(text: String, kind: String)
+signal hint_shown(is_row: bool, idx: int, indices: Array)
+signal cells_unlocked(indices: Array)
+signal part_completed(part: int)
+signal completed
+signal failed
+
+enum Result { NONE, CHANGED, MISTAKE, BLOCKED }
+
+var run: RunState
+var node := {}
+var puzzle: NonogramPuzzle
+var board: BoardState
+var mods: Array = []
+var boss := {}
+var part := 0
+var parts := 1
+var rng := RandomNumberGenerator.new()
+
+var tolerance := 2
+var heart_cost := 1
+var mistakes := 0
+var unforgiven := 0
+var part_unforgiven := 0
+var penalized := 0
+var forgive_charges := 0
+var hints_used := 0
+var elapsed := 0.0
+var time_limit := 0.0
+var time_left := 0.0
+var line_time_bonus := 0.0
+var trickster_interval := 0.0
+var trickster_timer := 0.0
+var hidden_rows := PackedByteArray()
+var hidden_cols := PackedByteArray()
+var inverted_rows := PackedByteArray()
+var inverted_cols := PackedByteArray()
+var row_done := PackedByteArray()
+var col_done := PackedByteArray()
+var score_gained := 0
+var cells_filled := 0
+var total_cells := 0
+var finished := false
+var success := false
+var paused := false
+var resumed := false
+
+
+func start(p_run: RunState, p_node: Dictionary) -> void:
+	run = p_run
+	node = p_node
+	var node_mods: Array = node.get("mods", [])
+	mods = node_mods.duplicate()
+	var bid := str(node.get("boss", ""))
+	boss = DB.boss(bid) if not bid.is_empty() else {}
+	parts = maxi(1, int(node.get("parts", 1)))
+	rng.seed = int(node.get("seed", 1)) + 7
+	tolerance = 0 if mods.has("fragile") else run.tolerance()
+	heart_cost = 2 if mods.has("heavy") else 1
+	line_time_bonus = float(boss.get("line_time_bonus", 0))
+	trickster_interval = float(boss.get("trickster_interval", 0))
+	trickster_timer = trickster_interval
+	_load_part(0)
+
+
+func node_type() -> String:
+	return str(node.get("type", "puzzle"))
+
+
+func is_boss() -> bool:
+	return node_type() == "boss"
+
+
+func has_mod(id: String) -> bool:
+	return mods.has(id)
+
+
+func par_time() -> float:
+	return float(total_cells) * 1.6 + 15.0 * float(parts)
+
+
+func is_perfect() -> bool:
+	return unforgiven == 0
+
+
+func free_mistakes_left() -> int:
+	return maxi(0, tolerance - part_unforgiven)
+
+
+# --- Setup ------------------------------------------------------------------
+
+func _load_part(p: int) -> void:
+	part = p
+	var w := int(node.get("w", 5))
+	var h := int(node.get("h", 5))
+	var seed_value := int(node.get("seed", 1)) + p * 7919
+	puzzle = PuzzleGenerator.generate(w, h, seed_value, float(node.get("smoothing", 0.5)))
+	board = BoardState.new(puzzle)
+	total_cells += puzzle.cell_count()
+	part_unforgiven = 0
+	_reset_masks()
+	if mods.has("fog"):
+		var frac := float(DB.modifier("fog").get("params", {}).get("fraction", 0.2))
+		var count := int(round(float(w + h) * frac)) - int(Effects.stat(run, "fog_reduce"))
+		_setup_fog(count)
+	if Effects.stat(run, "fog_extra") > 0.0:
+		_setup_fog(_hidden_count() + int(Effects.stat(run, "fog_extra")) - int(Effects.stat(run, "fog_reduce")))
+	if mods.has("inverted"):
+		_roll_inverted()
+	if mods.has("locked"):
+		var lf := float(boss.get("locked_fraction", DB.modifier("locked").get("params", {}).get("fraction", 0.34)))
+		_setup_locks(lf)
+	if mods.has("rush"):
+		var tf := float(boss.get("time_factor", DB.modifier("rush").get("params", {}).get("time_factor", 1.0)))
+		time_limit = (float(puzzle.cell_count()) * 1.3 + 25.0) * tf * (1.0 + Effects.stat(run, "timer_mult"))
+		time_left = time_limit
+	# Start-of-puzzle effects.
+	var ctx := {"session": self, "type": node_type(), "cells": puzzle.cell_count()}
+	Effects.fire(run, "puzzle_start", ctx)
+	var reveal := int(Effects.stat(run, "puzzle_start_reveal"))
+	if reveal > 0:
+		reveal_random(reveal)
+	var hp := int(Effects.stat(run, "hints_per_puzzle"))
+	if hp > 0:
+		run.hints += hp
+
+
+func _reset_masks() -> void:
+	for arr_name in ["hidden_rows", "inverted_rows", "row_done"]:
+		var a := PackedByteArray()
+		a.resize(puzzle.height)
+		a.fill(0)
+		set(arr_name, a)
+	for arr_name in ["hidden_cols", "inverted_cols", "col_done"]:
+		var a := PackedByteArray()
+		a.resize(puzzle.width)
+		a.fill(0)
+		set(arr_name, a)
+
+
+func _hidden_count() -> int:
+	var c := 0
+	for v in hidden_rows:
+		c += v
+	for v in hidden_cols:
+		c += v
+	return c
+
+
+## Hides up to `count` clue lines, keeping only hides that leave the puzzle
+## solvable by pure logic. Fog can never make a puzzle unfair.
+func _setup_fog(count: int) -> void:
+	if count <= _hidden_count():
+		return
+	var lines := []
+	for y in puzzle.height:
+		if hidden_rows[y] == 0:
+			lines.append(Vector2i(0, y))
+	for x in puzzle.width:
+		if hidden_cols[x] == 0:
+			lines.append(Vector2i(1, x))
+	for i in range(lines.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t: Vector2i = lines[i]
+		lines[i] = lines[j]
+		lines[j] = t
+	var tests := 0
+	for l in lines:
+		if _hidden_count() >= count or tests > count * 3 + 6:
+			break
+		var line: Vector2i = l
+		tests += 1
+		if line.x == 0:
+			hidden_rows[line.y] = 1
+		else:
+			hidden_cols[line.y] = 1
+		var r := NonogramSolver.solve(puzzle.width, puzzle.height, puzzle.row_clues, puzzle.col_clues,
+				PackedInt32Array(), hidden_rows, hidden_cols)
+		if int(r["status"]) != NonogramSolver.Status.SOLVED:
+			if line.x == 0:
+				hidden_rows[line.y] = 0
+			else:
+				hidden_cols[line.y] = 0
+
+
+func _roll_inverted() -> void:
+	var frac := float(DB.modifier("inverted").get("params", {}).get("fraction", 0.3))
+	inverted_rows.fill(0)
+	inverted_cols.fill(0)
+	for y in puzzle.height:
+		if puzzle.row_clues[y].size() > 1 and rng.randf() < frac:
+			inverted_rows[y] = 1
+	for x in puzzle.width:
+		if puzzle.col_clues[x].size() > 1 and rng.randf() < frac:
+			inverted_cols[x] = 1
+
+
+## Locks at most one cell per row and column, so a lock can always be opened
+## by resolving the rest of its row (which contains no other locked cell).
+func _setup_locks(fraction: float) -> void:
+	var count := maxi(1, int(round(float(mini(puzzle.width, puzzle.height)) * fraction)))
+	var rows := range(puzzle.height)
+	var cols := range(puzzle.width)
+	_shuffle(rows)
+	_shuffle(cols)
+	for k in mini(count, mini(rows.size(), cols.size())):
+		board.locked[puzzle.index(cols[k], rows[k])] = 1
+
+
+func _shuffle(arr: Array) -> void:
+	for i in range(arr.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t: Variant = arr[i]
+		arr[i] = arr[j]
+		arr[j] = t
+
+
+# --- Player actions --------------------------------------------------------
+
+func begin_stroke() -> void:
+	board.begin_stroke()
+
+
+func end_stroke() -> void:
+	board.end_stroke()
+
+
+## action: "fill" | "mark" | "unmark"
+func act(i: int, action: String) -> int:
+	if finished or paused or i < 0 or i >= board.cells.size():
+		return Result.NONE
+	if board.is_locked(i):
+		return Result.BLOCKED
+	var c := board.get_cell(i)
+	match action:
+		"fill":
+			if c != BoardState.UNKNOWN:
+				return Result.NONE
+			if puzzle.solution[i] == 1:
+				board.set_cell(i, BoardState.FILLED)
+				cells_filled += 1
+				run.add_stat("cells_filled", 1)
+				var mult := 1.0 + Effects.stat(run, "cell_score_mult")
+				score_gained += int(10.0 * mult)
+				cells_changed.emit([i])
+				Effects.fire(run, "correct_fill", {"session": self})
+				_after_change(i)
+				return Result.CHANGED
+			board.set_cell(i, BoardState.ERROR, false)
+			cells_changed.emit([i])
+			_on_mistake(i)
+			if not finished:
+				_check_locks()
+			return Result.MISTAKE
+		"mark":
+			if c != BoardState.UNKNOWN:
+				return Result.NONE
+			board.set_cell(i, BoardState.MARKED)
+			cells_changed.emit([i])
+			_check_locks()
+			return Result.CHANGED
+		"unmark":
+			if c != BoardState.MARKED:
+				return Result.NONE
+			board.set_cell(i, BoardState.UNKNOWN)
+			cells_changed.emit([i])
+			return Result.CHANGED
+	return Result.NONE
+
+
+func undo() -> bool:
+	if finished:
+		return false
+	var changed := board.undo()
+	if changed.is_empty():
+		return false
+	# Lines may no longer be complete if a fill was undone.
+	for i in changed:
+		var x: int = i % puzzle.width
+		var y: int = i / puzzle.width
+		if row_done[y] == 1 and not board.row_complete(y):
+			row_done[y] = 0
+		if col_done[x] == 1 and not board.col_complete(x):
+			col_done[x] = 0
+	cells_changed.emit(changed)
+	return true
+
+
+func _after_change(i: int) -> void:
+	var x := i % puzzle.width
+	var y := i / puzzle.width
+	_check_line(true, y)
+	_check_line(false, x)
+	_check_locks()
+	if not finished and not paused and board.is_solved():
+		_complete_part()
+
+
+func _check_line(is_row: bool, idx: int) -> void:
+	if finished:
+		return
+	var done := row_done if is_row else col_done
+	if done[idx] == 1:
+		return
+	var complete := board.row_complete(idx) if is_row else board.col_complete(idx)
+	if not complete:
+		return
+	if is_row:
+		row_done[idx] = 1
+	else:
+		col_done[idx] = 1
+	var auto := []
+	var n := puzzle.width if is_row else puzzle.height
+	for k in n:
+		var i := idx * puzzle.width + k if is_row else k * puzzle.width + idx
+		if board.cells[i] == BoardState.UNKNOWN:
+			board.set_cell(i, BoardState.MARKED, false)
+			auto.append(i)
+		if board.locked[i] == 1 and puzzle.solution[i] == 0:
+			board.locked[i] = 0
+	if not auto.is_empty():
+		cells_changed.emit(auto)
+	score_gained += 25
+	if line_time_bonus > 0.0 and time_limit > 0.0:
+		time_left += line_time_bonus
+	line_completed.emit(is_row, idx)
+	Effects.fire(run, "line_complete", {"session": self})
+
+
+func _check_locks() -> void:
+	var opened := []
+	for i in board.locked.size():
+		if board.locked[i] == 0:
+			continue
+		var x := i % puzzle.width
+		var y := i / puzzle.width
+		var row_ok := true
+		for xx in puzzle.width:
+			var j := y * puzzle.width + xx
+			if j != i and board.cells[j] == BoardState.UNKNOWN:
+				row_ok = false
+				break
+		var col_ok := true
+		if not row_ok:
+			for yy in puzzle.height:
+				var j := yy * puzzle.width + x
+				if j != i and board.cells[j] == BoardState.UNKNOWN:
+					col_ok = false
+					break
+		if row_ok or col_ok:
+			board.locked[i] = 0
+			opened.append(i)
+	if not opened.is_empty():
+		cells_unlocked.emit(opened)
+
+
+func _on_mistake(i: int) -> void:
+	mistakes += 1
+	run.add_stat("mistakes", 1)
+	if forgive_charges > 0:
+		forgive_charges -= 1
+		mistake_made.emit(i, false, true)
+		toast.emit("Mistake forgiven", "good")
+		return
+	unforgiven += 1
+	part_unforgiven += 1
+	var pen := part_unforgiven > tolerance
+	mistake_made.emit(i, pen, false)
+	Effects.fire(run, "mistake", {"session": self})
+	if pen:
+		penalized += 1
+		lose_hearts(heart_cost, "Mistake")
+
+
+func lose_hearts(n: int, reason: String) -> void:
+	if finished:
+		return
+	run.hearts -= n
+	toast.emit("%s: -%d heart%s" % [reason, n, "" if n == 1 else "s"], "bad")
+	if run.hearts <= 0:
+		var ctx := {"session": self}
+		Effects.fire(run, "would_die", ctx)
+		if bool(ctx.get("revived", false)):
+			toast.emit("Phoenix Feather! Revived", "good")
+	resources_changed.emit()
+	if run.hearts <= 0:
+		run.hearts = 0
+		finished = true
+		success = false
+		failed.emit()
+
+
+# --- Help -------------------------------------------------------------------
+
+func use_hint() -> bool:
+	if finished or paused or run.hints <= 0:
+		return false
+	# 1) A wrong X mark is the most valuable thing to point out.
+	for i in board.cells.size():
+		if board.cells[i] == BoardState.MARKED and puzzle.solution[i] == 1:
+			board.set_cell(i, BoardState.UNKNOWN, false)
+			_spend_hint()
+			cells_changed.emit([i])
+			hint_shown.emit(true, i / puzzle.width, [i])
+			toast.emit("Hint: one of your X marks was wrong", "info")
+			return true
+	# 2) Find a line where pure logic reveals something new.
+	var know := board.knowledge()
+	var lines := []
+	for y in puzzle.height:
+		if row_done[y] == 0:
+			lines.append(Vector2i(0, y))
+	for x in puzzle.width:
+		if col_done[x] == 0:
+			lines.append(Vector2i(1, x))
+	_shuffle(lines)
+	var empty_line := Vector2i(-1, -1)
+	var empty_cells := []
+	for l in lines:
+		var line: Vector2i = l
+		var r := NonogramSolver.deduce_line(puzzle, know, line.x == 0, line.y)
+		var fills: Array = r["fills"]
+		if not fills.is_empty():
+			var i: int = fills[rng.randi_range(0, fills.size() - 1)]
+			_spend_hint()
+			hint_shown.emit(line.x == 0, line.y, [i])
+			_reveal_cell(i)
+			return true
+		var empties: Array = r["empties"]
+		if empty_cells.is_empty() and not empties.is_empty():
+			empty_line = line
+			empty_cells = empties
+	if not empty_cells.is_empty():
+		_spend_hint()
+		for i in empty_cells:
+			board.set_cell(int(i), BoardState.MARKED, false)
+		cells_changed.emit(empty_cells)
+		hint_shown.emit(empty_line.x == 0, empty_line.y, empty_cells)
+		_check_locks()
+		return true
+	# 3) Fallback: reveal any correct cell.
+	var any := _unfilled_solution_cells()
+	if any.is_empty():
+		return false
+	_spend_hint()
+	var c: int = any[rng.randi_range(0, any.size() - 1)]
+	hint_shown.emit(true, c / puzzle.width, [c])
+	_reveal_cell(c)
+	return true
+
+
+func _spend_hint() -> void:
+	run.hints -= 1
+	hints_used += 1
+	run.add_stat("hints_used", 1)
+	resources_changed.emit()
+
+
+func _unfilled_solution_cells() -> Array:
+	var out := []
+	for i in board.cells.size():
+		if puzzle.solution[i] == 1 and board.cells[i] != BoardState.FILLED:
+			out.append(i)
+	return out
+
+
+func _reveal_cell(i: int) -> void:
+	if finished:
+		return
+	board.locked[i] = 0
+	board.set_cell(i, BoardState.FILLED, false)
+	cells_changed.emit([i])
+	_after_change(i)
+
+
+func reveal_random(count: int) -> void:
+	for k in count:
+		var cells := _unfilled_solution_cells()
+		if cells.is_empty() or finished:
+			return
+		_reveal_cell(int(cells[rng.randi_range(0, cells.size() - 1)]))
+
+
+func mark_random_line_empties() -> void:
+	var rows := []
+	for y in puzzle.height:
+		if row_done[y] == 0:
+			rows.append(y)
+	_shuffle(rows)
+	for y in rows:
+		var changed := []
+		for x in puzzle.width:
+			var i := puzzle.index(x, int(y))
+			if puzzle.solution[i] == 0 and board.cells[i] == BoardState.UNKNOWN:
+				board.set_cell(i, BoardState.MARKED, false)
+				changed.append(i)
+		if not changed.is_empty():
+			cells_changed.emit(changed)
+			_check_locks()
+			return
+
+
+func solve_random_line() -> void:
+	var lines := []
+	for y in puzzle.height:
+		if row_done[y] == 0:
+			lines.append(Vector2i(0, y))
+	for x in puzzle.width:
+		if col_done[x] == 0:
+			lines.append(Vector2i(1, x))
+	if lines.is_empty():
+		return
+	var line: Vector2i = lines[rng.randi_range(0, lines.size() - 1)]
+	var n := puzzle.width if line.x == 0 else puzzle.height
+	hint_shown.emit(line.x == 0, line.y, [])
+	for k in n:
+		if finished:
+			return
+		var i := line.y * puzzle.width + k if line.x == 0 else k * puzzle.width + line.y
+		if puzzle.solution[i] == 1 and board.cells[i] != BoardState.FILLED:
+			_reveal_cell(i)
+
+
+func use_consumable(slot: int) -> bool:
+	if finished or slot < 0 or slot >= run.consumables.size():
+		return false
+	var id := str(run.consumables[slot])
+	var d: Dictionary = DB.consumable(id)
+	if str(d.get("needs", "")) == "timer" and time_limit <= 0.0:
+		toast.emit("No timer to extend here", "info")
+		return false
+	run.consumables.remove_at(slot)
+	Effects.execute(run, d, {"session": self}, str(d.get("name", "")))
+	toast.emit("Used %s" % str(d.get("name", id)), "good")
+	resources_changed.emit()
+	return true
+
+
+# --- Time -------------------------------------------------------------------
+
+func tick(delta: float) -> void:
+	if finished or paused:
+		return
+	elapsed += delta
+	run.add_stat("time", delta)
+	if time_limit > 0.0:
+		time_left -= delta
+		if time_left <= 0.0:
+			time_left = 30.0 * (1.0 + Effects.stat(run, "timer_mult"))
+			lose_hearts(1, "Time's up")
+	if trickster_interval > 0.0:
+		trickster_timer -= delta
+		if trickster_timer <= 0.0:
+			trickster_timer = trickster_interval
+			_roll_inverted()
+			clues_changed.emit()
+			toast.emit("%s reshuffles the reversed clues!" % str(boss.get("name", "The Trickster")), "boss")
+
+
+# --- Completion ----------------------------------------------------------------
+
+func _complete_part() -> void:
+	var auto := []
+	for i in board.cells.size():
+		if board.cells[i] == BoardState.UNKNOWN:
+			board.set_cell(i, BoardState.MARKED, false)
+			auto.append(i)
+		board.locked[i] = 0
+	for y in puzzle.height:
+		row_done[y] = 1
+	for x in puzzle.width:
+		col_done[x] = 1
+	if not auto.is_empty():
+		cells_changed.emit(auto)
+	run.add_stat("puzzles_solved", 1)
+	if part + 1 < parts:
+		paused = true
+		part_completed.emit(part)
+	else:
+		finished = true
+		success = true
+		completed.emit()
+
+
+## Called by the UI after the part-complete celebration.
+func next_part() -> void:
+	paused = false
+	_load_part(part + 1)
+	clues_changed.emit()
+	cells_changed.emit([])
+	resources_changed.emit()
+
+
+# --- Persistence -------------------------------------------------------------
+
+func to_save() -> Dictionary:
+	return {
+		"part": part, "puzzle": puzzle.to_dict(), "board": board.to_dict(),
+		"mistakes": mistakes, "unforgiven": unforgiven, "part_unforgiven": part_unforgiven,
+		"penalized": penalized, "forgive_charges": forgive_charges, "hints_used": hints_used,
+		"elapsed": elapsed, "time_limit": time_limit, "time_left": time_left,
+		"trickster_timer": trickster_timer, "score_gained": score_gained, "cells_filled": cells_filled,
+		"total_cells": total_cells,
+		"hidden_rows": Array(hidden_rows), "hidden_cols": Array(hidden_cols),
+		"inverted_rows": Array(inverted_rows), "inverted_cols": Array(inverted_cols),
+		"row_done": Array(row_done), "col_done": Array(col_done),
+		"rng_state": str(rng.state),
+	}
+
+
+## Restores an in-progress encounter without re-firing start effects.
+func resume(p_run: RunState, p_node: Dictionary, s: Dictionary) -> void:
+	run = p_run
+	node = p_node
+	var node_mods: Array = node.get("mods", [])
+	mods = node_mods.duplicate()
+	var bid := str(node.get("boss", ""))
+	boss = DB.boss(bid) if not bid.is_empty() else {}
+	parts = maxi(1, int(node.get("parts", 1)))
+	tolerance = 0 if mods.has("fragile") else run.tolerance()
+	heart_cost = 2 if mods.has("heavy") else 1
+	line_time_bonus = float(boss.get("line_time_bonus", 0))
+	trickster_interval = float(boss.get("trickster_interval", 0))
+	part = int(s.get("part", 0))
+	puzzle = NonogramPuzzle.from_dict(s.get("puzzle", {}))
+	board = BoardState.new(puzzle)
+	board.load_dict(s.get("board", {}))
+	mistakes = int(s.get("mistakes", 0))
+	unforgiven = int(s.get("unforgiven", 0))
+	part_unforgiven = int(s.get("part_unforgiven", 0))
+	penalized = int(s.get("penalized", 0))
+	forgive_charges = int(s.get("forgive_charges", 0))
+	hints_used = int(s.get("hints_used", 0))
+	elapsed = float(s.get("elapsed", 0.0))
+	time_limit = float(s.get("time_limit", 0.0))
+	time_left = float(s.get("time_left", 0.0))
+	trickster_timer = float(s.get("trickster_timer", trickster_interval))
+	score_gained = int(s.get("score_gained", 0))
+	cells_filled = int(s.get("cells_filled", 0))
+	total_cells = int(s.get("total_cells", puzzle.cell_count()))
+	hidden_rows = _mask_from(s.get("hidden_rows", []), puzzle.height)
+	hidden_cols = _mask_from(s.get("hidden_cols", []), puzzle.width)
+	inverted_rows = _mask_from(s.get("inverted_rows", []), puzzle.height)
+	inverted_cols = _mask_from(s.get("inverted_cols", []), puzzle.width)
+	row_done = _mask_from(s.get("row_done", []), puzzle.height)
+	col_done = _mask_from(s.get("col_done", []), puzzle.width)
+	rng.seed = int(node.get("seed", 1)) + 7
+	var st := str(s.get("rng_state", ""))
+	if st.is_valid_int():
+		rng.state = st.to_int()
+	resumed = true
+
+
+func _mask_from(src: Array, n: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(n)
+	out.fill(0)
+	if src.size() == n:
+		for i in n:
+			out[i] = int(src[i])
+	return out

@@ -1,0 +1,56 @@
+{
+  "_doc": "Map events. Each choice has optional 'cost', 'chance' (success probability), 'gain' and 'fail' action lists.",
+  "events": [
+    {"id": "ink_merchant", "name": "The Ink Merchant", "weight": 10,
+     "text": "A hooded figure offers a sealed parcel. \"Something old, something useful. Twenty coins.\"",
+     "choices": [
+       {"label": "Buy the parcel", "cost": {"coins": 20}, "gain": [{"do": "relic", "rarity": "random"}]},
+       {"label": "Walk on", "gain": []}
+     ]},
+    {"id": "cursed_scroll", "name": "Cursed Scroll", "weight": 7,
+     "text": "A scroll hums with power. Taking it will cost you something vital.",
+     "choices": [
+       {"label": "Take it (lose 1 max heart)", "cost": {"max_hearts": 1}, "gain": [{"do": "relic", "rarity": "rare"}]},
+       {"label": "Leave it be", "gain": []}
+     ]},
+    {"id": "fountain", "name": "Inkwell Fountain", "weight": 10,
+     "text": "Dark ink bubbles from a marble fountain. It feels... restorative.",
+     "choices": [
+       {"label": "Drink deeply", "gain": [{"do": "heal", "amount": 2}]},
+       {"label": "Fill your pockets", "gain": [{"do": "coins", "amount": 25}]}
+     ]},
+    {"id": "gamble_table", "name": "The Gambling Table", "weight": 8,
+     "text": "A grinning croupier slides two dice across the table.",
+     "choices": [
+       {"label": "Bet 15 coins (50%: win 40)", "cost": {"coins": 15}, "chance": 0.5,
+        "gain": [{"do": "coins", "amount": 40}], "fail": []},
+       {"label": "Bet a heart (50%: uncommon relic)", "cost": {"hearts": 1}, "chance": 0.5,
+        "gain": [{"do": "relic", "rarity": "uncommon"}], "fail": []},
+       {"label": "Decline", "gain": []}
+     ]},
+    {"id": "library", "name": "Forgotten Library", "weight": 9,
+     "text": "Dusty tomes line the walls. You have time to study one shelf.",
+     "choices": [
+       {"label": "Puzzle theory (+3 hints)", "gain": [{"do": "hints", "amount": 3}]},
+       {"label": "Practical arts (choose an upgrade)", "gain": [{"do": "upgrade_choice"}]}
+     ]},
+    {"id": "challenge_scroll", "name": "The Challenge Scroll", "weight": 6,
+     "text": "A puzzle etched in silver: fragile, timed, and guarded. Solve it for a rare prize.",
+     "choices": [
+       {"label": "Accept the challenge", "gain": [{"do": "challenge_puzzle", "modifiers": ["fragile", "rush"], "reward": "rare"}]},
+       {"label": "Not today", "gain": []}
+     ]},
+    {"id": "wandering_tinker", "name": "Wandering Tinker", "weight": 7,
+     "text": "\"I can trade you a trinket for some of your coin.\"",
+     "choices": [
+       {"label": "Buy supplies (10 coins)", "cost": {"coins": 10}, "gain": [{"do": "consumable"}]},
+       {"label": "Ask for a free sample", "chance": 0.4, "gain": [{"do": "consumable"}], "fail": []}
+     ]}
+  ],
+  "rest": {"id": "campfire", "name": "Quiet Campfire",
+    "text": "A moment of calm before the boss. Sharpen your quill or catch your breath.",
+    "choices": [
+      {"label": "Rest (restore 3 hearts)", "gain": [{"do": "heal", "amount": 3}]},
+      {"label": "Practice (+2 hints, +10 coins)", "gain": [{"do": "hints", "amount": 2}, {"do": "coins", "amount": 10}]}
+    ]}
+}

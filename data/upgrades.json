@@ -1,0 +1,22 @@
+{
+  "_doc": "Upgrades are permanent for the run and can stack up to 'max'. 'on_take' actions run once when picked.",
+  "upgrades": [
+    {"id": "vitality", "name": "Vitality", "rarity": "common", "max": 3, "desc": "+1 max heart.", "stats": {"max_hearts": 1}},
+    {"id": "mend", "name": "Mend", "rarity": "common", "max": 99, "desc": "Restore 2 hearts.", "on_take": [{"do": "heal", "amount": 2}]},
+    {"id": "steady_hand", "name": "Steady Hand", "rarity": "uncommon", "max": 3, "desc": "+1 free mistake per puzzle.", "stats": {"mistake_tolerance": 1}},
+    {"id": "coin_pouch", "name": "Coin Pouch", "rarity": "common", "max": 99, "desc": "Gain 20 coins.", "on_take": [{"do": "coins", "amount": 20}]},
+    {"id": "prospector", "name": "Prospector", "rarity": "common", "max": 5, "desc": "+15% coins from puzzles.", "stats": {"coin_mult": 0.15}},
+    {"id": "study", "name": "Study Session", "rarity": "common", "max": 99, "desc": "Gain 2 hints.", "on_take": [{"do": "hints", "amount": 2}]},
+    {"id": "scholarship", "name": "Scholarship", "rarity": "uncommon", "max": 3, "desc": "Gain 1 extra hint every stage.", "stats": {"hints_per_stage": 1}},
+    {"id": "focus", "name": "Focus", "rarity": "common", "max": 5, "desc": "+0.3 score multiplier.", "stats": {"score_mult": 0.3}},
+    {"id": "sharp_ink", "name": "Sharp Ink", "rarity": "uncommon", "max": 3, "desc": "Correct cells are worth +100% points.", "stats": {"cell_score_mult": 1}},
+    {"id": "keen_eye", "name": "Keen Eye", "rarity": "uncommon", "max": 3, "desc": "Reveal 1 correct cell at the start of each puzzle.", "stats": {"puzzle_start_reveal": 1}},
+    {"id": "swiftness", "name": "Swiftness", "rarity": "common", "max": 3, "desc": "+100% speed bonus coins.", "stats": {"speed_bonus_mult": 1}},
+    {"id": "perfectionism", "name": "Perfectionism", "rarity": "uncommon", "max": 3, "desc": "+50% perfect puzzle bonus.", "stats": {"perfect_bonus_mult": 0.5}},
+    {"id": "bargain", "name": "Bargain Hunter", "rarity": "common", "max": 3, "desc": "Shop prices are 10% lower.", "stats": {"shop_discount": 0.1}},
+    {"id": "momentum", "name": "Momentum", "rarity": "uncommon", "max": 3, "desc": "Perfect streaks build multiplier 50% faster.", "stats": {"streak_mult": 0.5}},
+    {"id": "satchel", "name": "Satchel", "rarity": "uncommon", "max": 2, "desc": "+1 consumable slot.", "stats": {"consumable_slots": 1}},
+    {"id": "second_wind", "name": "Second Wind", "rarity": "rare", "max": 1, "desc": "+2 max hearts and restore 2 hearts.", "stats": {"max_hearts": 2}, "on_take": [{"do": "heal", "amount": 2}]},
+    {"id": "clear_sight", "name": "Clear Sight", "rarity": "rare", "max": 1, "desc": "Fog hides 3 fewer clues and timers last 20% longer.", "stats": {"fog_reduce": 3, "timer_mult": 0.2}}
+  ]
+}

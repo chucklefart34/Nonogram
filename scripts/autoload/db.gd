@@ -1,0 +1,157 @@
+extends Node
+## Data registry. Loads all content from res://data/*.json at startup so
+## relics, upgrades, modifiers, bosses, classes, events and unlocks are fully
+## data-driven. See docs/MODDING.md.
+
+const RARITIES := ["common", "uncommon", "rare", "legendary"]
+const RARITY_COLORS := {
+	"common": Color("#b8b2c8"),
+	"uncommon": Color("#5ec98a"),
+	"rare": Color("#4f86e8"),
+	"legendary": Color("#e0b85a"),
+}
+const RELIC_PRICES := {"common": 32, "uncommon": 48, "rare": 70, "legendary": 110}
+const UPGRADE_PRICES := {"common": 22, "uncommon": 32, "rare": 48, "legendary": 60}
+
+const BOARD_THEMES := {
+	"classic": {"name": "Classic Parchment", "paper": "#f4ead5", "paper_alt": "#ece0c6", "line": "#cdbd9c", "bold": "#8c7a5a",
+		"fill": "#3b2a66", "fill_hi": "#6a4fc0", "mark": "#9a8a72", "clue_bg": "#e9dcc0", "clue_text": "#2a2140",
+		"clue_done": "#b5a78a", "highlight": "#d9c9f5", "error": "#d64a5a", "frame": "#e0b85a"},
+	"midnight": {"name": "Midnight", "paper": "#1f2638", "paper_alt": "#242c42", "line": "#34405e", "bold": "#5a6a96",
+		"fill": "#7fb2ff", "fill_hi": "#c4dcff", "mark": "#5d6b8f", "clue_bg": "#182030", "clue_text": "#dfe8ff",
+		"clue_done": "#4c5878", "highlight": "#34497c", "error": "#ff6b7a", "frame": "#4f86e8"},
+	"sakura": {"name": "Sakura", "paper": "#fbeef0", "paper_alt": "#f6e2e6", "line": "#e3bcc5", "bold": "#b77d8c",
+		"fill": "#8e2f5c", "fill_hi": "#c4588a", "mark": "#b896a0", "clue_bg": "#f3dce2", "clue_text": "#4a1f33",
+		"clue_done": "#c9a9b2", "highlight": "#f2c2d4", "error": "#d64a5a", "frame": "#d97aa0"},
+	"verdant": {"name": "Verdant", "paper": "#e9efd9", "paper_alt": "#e0e8cc", "line": "#bccaa0", "bold": "#7d8f5c",
+		"fill": "#2f5a34", "fill_hi": "#4f9157", "mark": "#8f9b7a", "clue_bg": "#dde6c8", "clue_text": "#1f3320",
+		"clue_done": "#a9b590", "highlight": "#cfe3b0", "error": "#c8504a", "frame": "#6fae5f"},
+	"ember": {"name": "Ember", "paper": "#2a2422", "paper_alt": "#312a27", "line": "#4a3f3a", "bold": "#7a6555",
+		"fill": "#f0a83a", "fill_hi": "#ffd98a", "mark": "#7d6a5f", "clue_bg": "#211c1a", "clue_text": "#f6e2c4",
+		"clue_done": "#5a4d45", "highlight": "#5a3d22", "error": "#ff5a4a", "frame": "#f0a83a"},
+}
+
+var relics := {}
+var relic_order: Array = []
+var upgrades := {}
+var upgrade_order: Array = []
+var consumables := {}
+var consumable_order: Array = []
+var modifiers := {}
+var modifier_order: Array = []
+var bosses := {}
+var classes := {}
+var class_order: Array = []
+var events := {}
+var event_order: Array = []
+var rest_event := {}
+var unlocks := {}
+var unlock_order: Array = []
+var heat_levels: Array = []
+
+
+func _ready() -> void:
+	reload()
+
+
+func reload() -> void:
+	_index(_load("res://data/relics.json").get("relics", []), relics, relic_order)
+	_index(_load("res://data/upgrades.json").get("upgrades", []), upgrades, upgrade_order)
+	_index(_load("res://data/consumables.json").get("consumables", []), consumables, consumable_order)
+	_index(_load("res://data/modifiers.json").get("modifiers", []), modifiers, modifier_order)
+	_index(_load("res://data/bosses.json").get("bosses", []), bosses, [])
+	_index(_load("res://data/classes.json").get("classes", []), classes, class_order)
+	var ev := _load("res://data/events.json")
+	_index(ev.get("events", []), events, event_order)
+	rest_event = ev.get("rest", {})
+	var ul := _load("res://data/unlocks.json")
+	_index(ul.get("unlocks", []), unlocks, unlock_order)
+	heat_levels = ul.get("heat_levels", [])
+
+
+func _index(list: Array, into: Dictionary, order: Array) -> void:
+	into.clear()
+	order.clear()
+	for d in list:
+		if d is Dictionary and d.has("id"):
+			into[str(d["id"])] = d
+			order.append(str(d["id"]))
+
+
+func _load(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		push_error("Missing data file: %s" % path)
+		return {}
+	var text := FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(text)
+	if parsed == null or not (parsed is Dictionary):
+		push_error("Invalid JSON in %s" % path)
+		return {}
+	return normalize(parsed)
+
+
+## JSON numbers arrive as floats; convert whole numbers to int recursively.
+static func normalize(v: Variant) -> Variant:
+	match typeof(v):
+		TYPE_DICTIONARY:
+			var out := {}
+			for k in v:
+				out[k] = normalize(v[k])
+			return out
+		TYPE_ARRAY:
+			var arr := []
+			for e in v:
+				arr.append(normalize(e))
+			return arr
+		TYPE_FLOAT:
+			var f: float = v
+			if f == floorf(f) and absf(f) < 9.0e15:
+				return int(f)
+			return f
+	return v
+
+
+func relic(id: String) -> Dictionary:
+	return relics.get(id, {})
+
+
+func upgrade(id: String) -> Dictionary:
+	return upgrades.get(id, {})
+
+
+func consumable(id: String) -> Dictionary:
+	return consumables.get(id, {})
+
+
+func modifier(id: String) -> Dictionary:
+	return modifiers.get(id, {})
+
+
+func boss(id: String) -> Dictionary:
+	return bosses.get(id, {})
+
+
+func class_def(id: String) -> Dictionary:
+	return classes.get(id, classes.get("apprentice", {}))
+
+
+func event_def(id: String) -> Dictionary:
+	if id == str(rest_event.get("id", "")):
+		return rest_event
+	return events.get(id, {})
+
+
+func unlock(id: String) -> Dictionary:
+	return unlocks.get(id, {})
+
+
+func board_theme(id: String) -> Dictionary:
+	var t: Dictionary = BOARD_THEMES.get(id, BOARD_THEMES["classic"])
+	var out := {}
+	for k in t:
+		out[k] = Color(t[k]) if k != "name" else t[k]
+	return out
+
+
+func rarity_color(r: String) -> Color:
+	return RARITY_COLORS.get(r, Color.WHITE)
