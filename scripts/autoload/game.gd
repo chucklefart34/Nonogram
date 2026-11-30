@@ -128,6 +128,7 @@ func _setup_input_map() -> void:
 		"zoom_in": [_key(KEY_EQUAL), _key(KEY_KP_ADD)],
 		"zoom_out": [_key(KEY_MINUS), _key(KEY_KP_SUBTRACT)],
 		"show_relics": [_key(KEY_R)],
+		"submit": [_key(KEY_ENTER), _key(KEY_KP_ENTER)],
 		"consumable_1": [_key(KEY_1)],
 		"consumable_2": [_key(KEY_2)],
 		"consumable_3": [_key(KEY_3)],

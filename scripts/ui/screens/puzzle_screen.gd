@@ -1,5 +1,7 @@
 extends BaseScreen
-## The main gameplay screen. Portrait: HUD on top, board in the middle,
+## The main gameplay screen. Each encounter is a fight: a short countdown,
+## then a fresh puzzle; the player fills cells and presses Submit to attack.
+## Portrait: HUD on top, board in the middle,
 ## big touch toolbar at the bottom. Wide (desktop/landscape): relics on the
 ## left, board centered, encounter info + controls on the right.
 
@@ -17,6 +19,18 @@ var _lines_this_puzzle := 0
 var _ending := false
 var _intro_shown := false
 
+# Attack loop UI
+var enemy_bar: EnemyBar
+var enemy_name_label: Label
+var attack_label: Label
+var submit_btn: Button
+var board_stack: Control
+var countdown_label: Label
+var toolbar_box: Control
+var result_box: VBoxContainer
+var _countdown := -1.0
+var _last_count := -1
+
 
 func _ready() -> void:
 	session = Game.session
@@ -32,6 +46,9 @@ func _ready() -> void:
 	session.part_completed.connect(_on_part_completed)
 	session.completed.connect(_on_completed)
 	session.failed.connect(_on_failed)
+	session.time_up.connect(_on_time_up)
+	if session.attack_mode and not session.awaiting_next and not session.finished:
+		_start_countdown()
 	super()
 	_maybe_intro.call_deferred()
 
@@ -42,7 +59,8 @@ func _exit_tree() -> void:
 	for pair in [[session.resources_changed, _refresh], [session.mistake_made, _on_mistake],
 			[session.line_completed, _on_line], [session.toast, _on_toast], [session.hint_shown, _on_hint],
 			[session.cells_unlocked, _on_unlocked], [session.part_completed, _on_part_completed],
-			[session.completed, _on_completed], [session.failed, _on_failed]]:
+			[session.completed, _on_completed], [session.failed, _on_failed],
+			[session.time_up, _on_time_up]]:
 		var sig: Signal = pair[0]
 		var cb: Callable = pair[1]
 		if sig.is_connected(cb):
@@ -56,7 +74,7 @@ func build() -> void:
 	if session.is_boss():
 		Game.main.set_bg_tint(Color(str(session.boss.get("color", "#e0b85a"))))
 	var root := UIKit.margin(16 if not wide else 24, 12, 16 if not wide else 24, 12)
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 
 	board = BoardView.new()
@@ -68,15 +86,34 @@ func build() -> void:
 	hud = HudBar.make(UIKit.FS_BODY if not wide else UIKit.FS_BODY - 2)
 	shield_chip = StatChip.make("shield", "", UIKit.FS_BODY, "Free mistakes left in this puzzle")
 	timer_chip = StatChip.make("clock", "", UIKit.FS_BODY, "Time")
-	title_label = UIKit.label(_title_text(), UIKit.FS_LARGE, _title_color())
-	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UIKit.expand(title_label)
+	title_label = null  # the enemy panel shows the encounter title
+
+	# Board + countdown share one area.
+	board_stack = Control.new()
+	UIKit.expand(board_stack, true, true)
+	board_stack.add_child(board)
+	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	countdown_label = UIKit.title("", 220, UIKit.GOLD)
+	countdown_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	countdown_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	countdown_label.add_theme_constant_override("outline_size", 14)
+	countdown_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board_stack.add_child(countdown_label)
+
+	submit_btn = UIKit.button("Submit attack", _submit, "GoldButton", 100.0 if not wide else 84.0)
+	submit_btn.focus_mode = Control.FOCUS_NONE
+	submit_btn.tooltip_text = "Score this board and attack (Enter)"
+	result_box = UIKit.vbox(10)
+	result_box.visible = false
 
 	if wide:
 		_build_wide(root, run)
 	else:
 		_build_portrait(root, run)
+	_apply_countdown_visibility()
 	_refresh()
+	if session.awaiting_next and not session.last_attack.is_empty():
+		_show_result(session.last_attack, false)
 
 
 func _build_portrait(root: Control, _run: RunState) -> void:
@@ -87,16 +124,16 @@ func _build_portrait(root: Control, _run: RunState) -> void:
 	top.add_child(hud)
 	top.add_child(_pause_button())
 	v.add_child(top)
-	var info := UIKit.hbox(10)
-	info.add_child(title_label)
-	info.add_child(shield_chip)
-	info.add_child(timer_chip)
-	v.add_child(info)
+	v.add_child(_enemy_panel())
 	var mods := _modifier_row()
 	if mods != null:
 		v.add_child(mods)
-	v.add_child(board)
-	v.add_child(_toolbar(true))
+	v.add_child(board_stack)
+	toolbar_box = UIKit.vbox(10)
+	toolbar_box.add_child(_toolbar(true))
+	toolbar_box.add_child(submit_btn)
+	v.add_child(toolbar_box)
+	v.add_child(result_box)
 	cons_bar = HFlowContainer.new()
 	cons_bar.add_theme_constant_override("h_separation", 10)
 	cons_bar.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -132,11 +169,20 @@ func _build_wide(root: Control, run: RunState) -> void:
 	var center := UIKit.vbox(10)
 	UIKit.expand(center, true, true)
 	var info := UIKit.hbox(12)
-	info.add_child(title_label)
+	var ep := _enemy_panel()
+	UIKit.expand(ep)
+	info.add_child(ep)
 	info.add_child(_pause_button())
 	center.add_child(info)
-	center.add_child(board)
-	center.add_child(_toolbar(false))
+	center.add_child(board_stack)
+	toolbar_box = UIKit.hbox(10)
+	var tb := _toolbar(false)
+	UIKit.expand(tb)
+	toolbar_box.add_child(tb)
+	submit_btn.custom_minimum_size.x = 300
+	toolbar_box.add_child(submit_btn)
+	center.add_child(toolbar_box)
+	center.add_child(result_box)
 	h.add_child(center)
 
 	# Right: info
@@ -157,14 +203,16 @@ func _build_wide(root: Control, run: RunState) -> void:
 	if session.is_boss():
 		rv.add_child(UIKit.label(str(session.boss.get("desc", "")), UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, true))
 	rv.add_child(mod_list)
-	rv.add_child(UIKit.label("Objectives", UIKit.FS_BODY, UIKit.GOLD))
-	rv.add_child(UIKit.label("•  Perfect (no mistakes): streak + bonus coins\n•  Par time %s: speed bonus" % UIKit.format_time(session.par_time()), UIKit.FS_SMALL, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+	rv.add_child(UIKit.label("How attacks work", UIKit.FS_BODY, UIKit.GOLD))
+	rv.add_child(UIKit.label("•  Damage = correct cells - wrong cells\n•  x speed: par %s / your time (x%.1f to x%.1f)\n•  Wrong cells are mistakes: past your shield, each costs a heart" % [
+		UIKit.format_time(session.attack_par()), DB.combat_num("speed_min", 0.5), DB.combat_num("speed_max", 3.0)],
+		UIKit.FS_SMALL, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 	rv.add_child(UIKit.label("Consumables", UIKit.FS_BODY, UIKit.GOLD))
 	cons_bar = HFlowContainer.new()
 	cons_bar.add_theme_constant_override("h_separation", 10)
 	rv.add_child(cons_bar)
 	rv.add_child(UIKit.spacer(true))
-	rv.add_child(UIKit.label("Left click: fill   Right click: X\nDrag: paint line   Wheel: zoom\nArrows/WASD + Space/X: keyboard play\nZ undo · H hint · T tool · R relics · Esc pause",
+	rv.add_child(UIKit.label("Left click: fill / clear   Right click: X\nDrag: paint line   Wheel: zoom\nArrows/WASD + Space/X: keyboard play\nEnter submit · Z undo · H hint · T tool · R relics · Esc pause",
 		UIKit.FS_SMALL - 2, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, true))
 	h.add_child(right)
 
@@ -257,7 +305,10 @@ func _title_color() -> Color:
 func _process(delta: float) -> void:
 	if session == null or _ending:
 		return
-	if not Game.main.has_overlay():
+	if _countdown >= 0.0:
+		if not Game.main.has_overlay():
+			_tick_countdown(delta)
+	elif not Game.main.has_overlay():
 		session.tick(delta)
 	if timer_chip != null:
 		if session.time_limit > 0.0:
@@ -265,7 +316,12 @@ func _process(delta: float) -> void:
 			timer_chip.set_value(UIKit.format_time(session.time_left), UIKit.RED if session.time_left < 15.0 else UIKit.TEXT)
 		else:
 			timer_chip.visible = bool(Game.settings.get("show_timer", true))
-			timer_chip.set_value(UIKit.format_time(session.elapsed), UIKit.TEXT_DIM if session.elapsed > session.par_time() else UIKit.TEXT)
+			if session.attack_mode:
+				var t := session.attack_elapsed
+				timer_chip.set_value("%s  x%.2f" % [UIKit.format_time(t), session.speed_multiplier()],
+					UIKit.GOLD if t <= session.attack_par() else UIKit.TEXT_DIM)
+			else:
+				timer_chip.set_value(UIKit.format_time(session.elapsed), UIKit.TEXT_DIM if session.elapsed > session.par_time() else UIKit.TEXT)
 
 
 func _refresh() -> void:
@@ -279,6 +335,7 @@ func _refresh() -> void:
 		hint_btn.disabled = Game.run.hints <= 0
 	if title_label != null:
 		title_label.text = _title_text()
+	_refresh_enemy()
 	_rebuild_consumables()
 
 
@@ -348,6 +405,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pause()
 		return
 	if Game.main.has_overlay():
+		return
+	if event.is_action_pressed("submit") and session.attack_mode:
+		get_viewport().set_input_as_handled()
+		if session.awaiting_next:
+			_continue()
+		else:
+			_submit()
+		return
+	if _countdown >= 0.0 or session.awaiting_next:
 		return
 	var handled := true
 	if event.is_action_pressed("board_up", true):
@@ -467,9 +533,9 @@ func _maybe_intro() -> void:
 		Game.settings["seen_tutorial"] = true
 		Game.save_settings()
 		var ov := Overlay.create("Quick Start", true, 700, false)
-		var how := "Tap a cell to fill it. Long-press (or switch to Mark) to place an X.\nDrag to paint a whole line." if Game.is_touch() \
+		var how := "Tap a cell to fill it, tap again to clear it. Long-press (or switch to Mark) to place an X.\nDrag to paint a whole line." if Game.is_touch() \
 			else "Left-click fills a cell, right-click places an X. Drag to paint a line.\nKeyboard: arrows + Space / X."
-		ov.body.add_child(UIKit.label("Numbers show the runs of filled cells in each row and column, in order.\n\n" + how + "\n\nWrong fills are mistakes: you have a small shield of free mistakes per puzzle, then each one costs a heart.", UIKit.FS_BODY, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+		ov.body.add_child(UIKit.label("Numbers show the runs of filled cells in each row and column, in order.\n\n" + how + "\n\nEach attack starts with a 3 second countdown. Fill what you think is right, then press Submit: correct cells deal damage, wrong cells take damage away, and speed multiplies it.\n\nWrong cells are also mistakes: your shield absorbs a few per attack, then each one costs a heart.", UIKit.FS_BODY, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 		ov.body.add_child(UIKit.button("Let's go", ov.close, "PrimaryButton"))
 		Game.main.push_overlay(ov)
 	if session.is_boss() and not session.resumed and session.elapsed <= 0.01 and session.part == 0:
@@ -486,3 +552,193 @@ func _maybe_intro() -> void:
 		ov2.body.add_child(UIKit.button("Face the boss", ov2.close, "GoldButton", 96))
 		Game.main.push_overlay(ov2)
 		Game.main.set_bg_tint(col)
+
+
+# --- Attack loop ---------------------------------------------------------------
+
+func _enemy_panel() -> Control:
+	var p := UIKit.panel(UIKit.PANEL, 18, 12)
+	var v := UIKit.vbox(8)
+	p.add_child(v)
+	var row := UIKit.hbox(10)
+	enemy_name_label = UIKit.label("", UIKit.FS_LARGE, _title_color())
+	enemy_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	enemy_name_label.clip_text = true
+	enemy_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIKit.expand(enemy_name_label)
+	row.add_child(enemy_name_label)
+	attack_label = UIKit.label("", UIKit.FS_SMALL, UIKit.TEXT_DIM)
+	attack_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(attack_label)
+	v.add_child(row)
+	var row2 := UIKit.hbox(10)
+	enemy_bar = EnemyBar.new()
+	var col := Color(str(session.boss.get("color", "#e05a6a"))) if session.is_boss() else UIKit.RED
+	enemy_bar.setup(int(session.enemy.get("hp", 1)), int(session.enemy.get("max_hp", 1)), col)
+	enemy_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UIKit.expand(enemy_bar)
+	row2.add_child(enemy_bar)
+	row2.add_child(shield_chip)
+	row2.add_child(timer_chip)
+	v.add_child(row2)
+	return p
+
+
+func _refresh_enemy() -> void:
+	if enemy_name_label == null or session == null or not session.attack_mode:
+		return
+	var type := session.node_type()
+	var prefix := "" if type == "puzzle" or session.is_boss() else type.capitalize() + "  ·  "
+	enemy_name_label.text = prefix + str(session.enemy.get("name", "Enemy"))
+	attack_label.text = "Attack %d  ·  %dx%d" % [session.attack_no + 1, session.puzzle.width, session.puzzle.height]
+	shield_chip.tooltip_text = "Free mistakes left this attack"
+	if submit_btn != null:
+		submit_btn.disabled = _countdown >= 0.0 or session.awaiting_next or session.finished
+
+
+func _start_countdown() -> void:
+	_countdown = DB.combat_num("countdown_seconds", 3.0)
+	_last_count = -1
+	session.paused = true
+	_apply_countdown_visibility()
+
+
+func _apply_countdown_visibility() -> void:
+	if board == null or countdown_label == null:
+		return
+	var counting := _countdown >= 0.0
+	board.visible = not counting
+	countdown_label.visible = counting
+	if counting:
+		countdown_label.text = str(maxi(1, int(ceil(_countdown))))
+	if submit_btn != null:
+		submit_btn.disabled = counting or session.awaiting_next or session.finished
+
+
+func _tick_countdown(delta: float) -> void:
+	_countdown -= delta
+	var n := int(ceil(_countdown))
+	if _countdown <= 0.0:
+		_countdown = -1.0
+		session.paused = false
+		AudioManager.play("line", 1.3)
+		Haptics.medium()
+		_apply_countdown_visibility()
+		board.modulate.a = 0.0
+		var tw := create_tween()
+		tw.tween_property(board, "modulate:a", 1.0, 0.15)
+		return
+	if n != _last_count:
+		_last_count = n
+		countdown_label.text = str(n)
+		AudioManager.play("click", 0.8 + 0.1 * float(3 - n))
+		Haptics.light()
+		countdown_label.pivot_offset = countdown_label.size / 2.0
+		countdown_label.scale = Vector2(1.35, 1.35)
+		countdown_label.modulate.a = 0.4
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(countdown_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(countdown_label, "modulate:a", 1.0, 0.2)
+
+
+func _on_time_up() -> void:
+	if session != null and not session.awaiting_next and not session.finished:
+		toast("Time's up!", "bad")
+		_submit()
+
+
+func _submit() -> void:
+	if session == null or _ending or _countdown >= 0.0 or session.awaiting_next or session.finished:
+		return
+	board.end_stroke_if_any()
+	var res := session.submit()
+	if res.is_empty():
+		return
+	var dmg := int(res["damage"])
+	enemy_bar.set_hp(int(res["hp_after"]))
+	var at := enemy_bar.get_global_rect().get_center() - get_global_rect().position
+	toasts.float_text("-%d" % dmg, at + Vector2(0, -10), UIKit.GOLD, UIKit.FS_HUGE)
+	if dmg > 0:
+		AudioManager.play("complete" if bool(res["killed"]) else "line", 0.9, -2.0)
+		if bool(res["killed"]):
+			Haptics.success()
+		else:
+			Haptics.medium()
+		Burst.spawn(self, at, UIKit.GOLD, 18 + mini(dmg, 40), 360.0)
+	if int(res.get("hearts_lost", 0)) > 0:
+		AudioManager.play("heart", 1.0, -2.0)
+		Haptics.error()
+	elif int(res["wrong"]) > 0:
+		AudioManager.play("mistake", 1.0, -4.0)
+	_refresh()
+	_show_result(res, true)
+
+
+func _show_result(res: Dictionary, animate: bool) -> void:
+	if result_box == null:
+		return
+	toolbar_box.visible = false
+	result_box.visible = true
+	UIKit.clear(result_box)
+	var p := UIKit.panel(UIKit.PANEL_HI, 18, 14, UIKit.GOLD_DIM)
+	var v := UIKit.vbox(6)
+	p.add_child(v)
+	var line1 := "%d correct   ·   %d wrong   ·   %d missed" % [int(res["correct"]), int(res["wrong"]), int(res["total"]) - int(res["correct"])]
+	v.add_child(UIKit.label(line1, UIKit.FS_SMALL + 2, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER, true))
+	var base_txt := "%d - %d" % [int(res["correct"]), int(res["wrong"]) - int(res.get("forgiven", 0))]
+	var line2 := "(%s) x%.2f speed  =  %d damage" % [base_txt, float(res["speed"]) * float(res.get("bonus", 1.0)), int(res["damage"])]
+	v.add_child(UIKit.label(line2, UIKit.FS_BODY, UIKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
+	v.add_child(UIKit.label("%s  (par %s)" % [UIKit.format_time(float(res["time"])), UIKit.format_time(float(res["par"]))],
+		UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	var note := ""
+	var note_col := UIKit.TEXT
+	var btn_text := "Next attack"
+	var btn_var := "PrimaryButton"
+	var lost := int(res.get("hearts_lost", 0))
+	var mistakes_txt := ""
+	if int(res["wrong"]) > 0:
+		var parts := []
+		if int(res.get("forgiven", 0)) > 0:
+			parts.append("%d forgiven" % int(res["forgiven"]))
+		if int(res.get("shielded", 0)) > 0:
+			parts.append("%d blocked by shield" % int(res["shielded"]))
+		if lost > 0:
+			parts.append("-%d heart%s" % [lost, "" if lost == 1 else "s"])
+		mistakes_txt = "Mistakes: " + ", ".join(parts)
+	if bool(res.get("player_dead", false)):
+		note = "You're out of hearts..."
+		note_col = UIKit.RED
+		btn_text = "Continue"
+		btn_var = "DangerButton"
+	elif bool(res["killed"]):
+		note = "%s is defeated!" % str(session.enemy.get("name", "Enemy"))
+		note_col = UIKit.GREEN
+		btn_text = "Victory!"
+		btn_var = "GoldButton"
+	else:
+		note = "%s has %d HP left" % [str(session.enemy.get("name", "Enemy")), int(res["hp_after"])]
+	if bool(res.get("perfect", false)):
+		note = "PERFECT!  " + note
+		note_col = UIKit.GOLD if not bool(res.get("player_dead", false)) else note_col
+	if not mistakes_txt.is_empty():
+		v.add_child(UIKit.label(mistakes_txt, UIKit.FS_SMALL + 2, UIKit.RED if lost > 0 else UIKit.BLUE, HORIZONTAL_ALIGNMENT_CENTER, true))
+	v.add_child(UIKit.label(note, UIKit.FS_BODY, note_col, HORIZONTAL_ALIGNMENT_CENTER, true))
+	result_box.add_child(p)
+	var b := UIKit.button(btn_text + ("   (Enter)" if not Game.is_touch() else ""), _continue, btn_var, 96.0 if not wide else 80.0)
+	b.focus_mode = Control.FOCUS_NONE
+	result_box.add_child(b)
+	if animate:
+		result_box.modulate.a = 0.0
+		var tw := create_tween()
+		tw.tween_property(result_box, "modulate:a", 1.0, 0.2)
+
+
+func _continue() -> void:
+	if session == null or _ending or not session.awaiting_next:
+		return
+	session.conclude_attack()
+	if session.finished:
+		return  # completed / failed handlers take over
+	_lines_this_puzzle = 0
+	_start_countdown()
+	rebuild()

@@ -10,7 +10,7 @@ var toasts: ToastLayer
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wide = _compute_wide(get_parent_area_size_safe())
 	_do_build()
 	resized.connect(_on_resized)
@@ -83,7 +83,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Standard page scaffold: margins + vertical box. Returns the vbox.
 func page(max_w: float = 900.0, sep: int = 18) -> VBoxContainer:
 	var m := UIKit.margin(28, 24, 28, 24)
-	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(m)
 	var v := UIKit.vbox(sep)
 	if max_w > 0.0:

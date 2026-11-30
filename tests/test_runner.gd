@@ -21,6 +21,10 @@ func _ready() -> void:
 		"test_locks_unlock",
 		"test_hint_progress",
 		"test_save_roundtrip",
+		"test_attack_damage_and_mistakes",
+		"test_attack_speed_multiplier",
+		"test_attack_defeats_enemy",
+		"test_attack_resume",
 		"test_full_run_completes",
 	]
 	for t in tests:
@@ -146,6 +150,7 @@ func _node(w: int, h: int, mods: Array = [], type: String = "puzzle") -> Diction
 func test_session_solve_and_mistakes() -> void:
 	var run := _new_run()
 	var s := PuzzleSession.new()
+	s.attack_mode = false
 	s.start(run, _node(7, 7))
 	var done := [false]
 	s.completed.connect(func() -> void: done[0] = true)
@@ -182,6 +187,7 @@ func test_fog_keeps_puzzle_solvable() -> void:
 func test_locks_unlock() -> void:
 	var run := _new_run()
 	var s := PuzzleSession.new()
+	s.attack_mode = false
 	s.start(run, _node(8, 8, ["locked"]))
 	var locked := []
 	for i in s.board.locked.size():
@@ -205,6 +211,7 @@ func test_hint_progress() -> void:
 	var run := _new_run()
 	run.hints = 999
 	var s := PuzzleSession.new()
+	s.attack_mode = false
 	s.start(run, _node(10, 10))
 	var guard := 0
 	while not s.finished and guard < 400:
@@ -253,16 +260,8 @@ func test_full_run_completes() -> void:
 		if type in ["puzzle", "elite", "boss"]:
 			var s := PuzzleSession.new()
 			s.start(run, node)
-			var rounds := 0
-			while not s.finished and rounds < 50:
-				rounds += 1
-				for i in s.puzzle.cell_count():
-					if s.finished or s.paused:
-						break
-					s.act(i, "fill" if s.puzzle.solution[i] == 1 else "mark")
-				if not s.finished and s.paused:
-					s.next_part()
-			check(s.success, "bot solved %s" % type)
+			var rounds := _bot_fight(s, 1.0)
+			check(s.success, "bot defeated %s in %d attacks" % [type, rounds])
 			Rewards.settle(run, s)
 			if type == "boss":
 				run.add_stat("stages_cleared", 1)
@@ -287,3 +286,106 @@ func test_full_run_completes() -> void:
 	check(int(run.stats["bosses_defeated"]) == RunState.STANDARD_STAGES, "defeated all bosses")
 	check(run.hearts > 0, "bot survived")
 	check(run.coins >= 0, "coins non-negative")
+
+
+# --- Attack loop -------------------------------------------------------------
+
+## Perfect bot: each attack fills the solution in `time_factor` x par, submits.
+func _bot_fight(s: PuzzleSession, time_factor: float) -> int:
+	var rounds := 0
+	while not s.finished and rounds < 60:
+		rounds += 1
+		s.paused = false  # the UI countdown would unpause
+		for i in s.puzzle.cell_count():
+			if s.puzzle.solution[i] == 1:
+				s.act(i, "fill")
+		s.attack_elapsed = s.attack_par() * time_factor
+		s.submit()
+		s.conclude_attack()
+	return rounds
+
+
+func test_attack_damage_and_mistakes() -> void:
+	var run := _new_run()
+	run.hearts = 5
+	var s := PuzzleSession.new()
+	s.start(run, _node(7, 7))
+	check(s.attack_mode and s.enemy_alive(), "fight starts with a live enemy")
+	var wrong := []
+	var correct := 0
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1:
+			check(s.act(i, "fill") == PuzzleSession.Result.CHANGED, "fill accepted")
+			correct += 1
+		elif wrong.size() < s.tolerance + 2:
+			check(s.act(i, "fill") == PuzzleSession.Result.CHANGED, "wrong fill gives no instant feedback")
+			wrong.append(i)
+	check(s.mistakes == 0, "no mistakes before submit")
+	check(s.act(wrong[0], "unfill") == PuzzleSession.Result.CHANGED, "can clear a filled cell")
+	check(s.act(wrong[0], "fill") == PuzzleSession.Result.CHANGED, "and refill it")
+	s.attack_elapsed = s.attack_par()
+	var hp := int(s.enemy["hp"])
+	var res := s.submit()
+	check(int(res["correct"]) == correct and int(res["wrong"]) == wrong.size(), "counts correct and wrong cells")
+	check(is_equal_approx(float(res["speed"]), 1.0), "speed x1 at par (got %s)" % str(res["speed"]))
+	check(int(res["damage"]) == correct - wrong.size(), "damage = correct - wrong at par")
+	check(int(s.enemy["hp"]) == maxi(0, hp - int(res["damage"])), "enemy took the damage")
+	check(s.board.cells[wrong[0]] == BoardState.ERROR, "wrong cells revealed")
+	check(s.mistakes == wrong.size(), "each wrong cell is a mistake")
+	check(int(res["hearts_lost"]) == 2, "mistakes past the shield cost hearts (lost %d)" % int(res["hearts_lost"]))
+	check(run.hearts == 3, "hearts reduced")
+	check(s.awaiting_next and s.paused, "waits for the UI after an attack")
+	check(s.act(0, "fill") == PuzzleSession.Result.NONE, "board locked while showing result")
+	s.conclude_attack()
+	if not s.finished:
+		check(s.attack_no == 1 and not s.awaiting_next, "next attack loaded")
+		check(s.free_mistakes_left() == s.tolerance, "shield refreshes each attack")
+
+
+func test_attack_speed_multiplier() -> void:
+	var run := _new_run()
+	var s := PuzzleSession.new()
+	s.start(run, _node(10, 10))
+	var par := s.attack_par()
+	check(is_equal_approx(s.speed_multiplier(par), 1.0), "x1 at par")
+	check(is_equal_approx(s.speed_multiplier(par / 2.0), 2.0), "x2 at half par")
+	check(is_equal_approx(s.speed_multiplier(par * 100.0), 0.5), "clamped at x0.5")
+	check(is_equal_approx(s.speed_multiplier(0.01), 3.0), "clamped at x3")
+
+
+func test_attack_defeats_enemy() -> void:
+	for type in ["puzzle", "elite", "boss"]:
+		var run := _new_run()
+		var s := PuzzleSession.new()
+		var n := _node(7, 7, [], type)
+		if type == "boss":
+			n["boss"] = DB.bosses.keys()[0]
+		s.start(run, n)
+		var done := [false]
+		s.completed.connect(func() -> void: done[0] = true)
+		var rounds := _bot_fight(s, 1.0)
+		check(done[0] and s.success, "%s defeated" % type)
+		check(rounds >= 1 and rounds <= 6, "%s took a sensible number of attacks (%d)" % [type, rounds])
+		check(run.hearts == run.max_hearts(), "perfect play costs no hearts")
+		var summary := Rewards.settle(run, s)
+		check(int(summary["coins"]) > 0, "rewards paid")
+		check(bool(summary["perfect"]), "perfect fight")
+
+
+func test_attack_resume() -> void:
+	var run := _new_run()
+	var s := PuzzleSession.new()
+	s.start(run, _node(8, 8, [], "elite"))
+	for i in 10:
+		if s.puzzle.solution[i] == 1:
+			s.act(i, "fill")
+	s.attack_elapsed = 12.0
+	s.submit()
+	var save: Variant = JSON.parse_string(JSON.stringify(s.to_save()))
+	var s2 := PuzzleSession.new()
+	s2.resume(run, s.node, DB.normalize(save))
+	check(s2.attack_mode and s2.awaiting_next, "attack state restored")
+	check(int(s2.enemy["hp"]) == int(s.enemy["hp"]) and str(s2.enemy["name"]) == str(s.enemy["name"]), "enemy restored")
+	check(int(s2.last_attack["damage"]) == int(s.last_attack["damage"]), "last attack restored")
+	s2.conclude_attack()
+	check(s2.attack_no == 1, "continues with the next attack after resume")

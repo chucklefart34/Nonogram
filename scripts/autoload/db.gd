@@ -48,6 +48,7 @@ var rest_event := {}
 var unlocks := {}
 var unlock_order: Array = []
 var heat_levels: Array = []
+var combat := {}
 
 
 func _ready() -> void:
@@ -67,6 +68,7 @@ func reload() -> void:
 	var ul := _load("res://data/unlocks.json")
 	_index(ul.get("unlocks", []), unlocks, unlock_order)
 	heat_levels = ul.get("heat_levels", [])
+	combat = _load("res://data/combat.json")
 
 
 func _index(list: Array, into: Dictionary, order: Array) -> void:
@@ -125,6 +127,18 @@ func consumable(id: String) -> Dictionary:
 
 func modifier(id: String) -> Dictionary:
 	return modifiers.get(id, {})
+
+
+## Combat tuning value from data/combat.json.
+func combat_num(key: String, default: float) -> float:
+	return float(combat.get(key, default))
+
+
+func combat_for(key: String, type: String, default: Variant) -> Variant:
+	var d: Variant = combat.get(key, {})
+	if d is Dictionary:
+		return (d as Dictionary).get(type, (d as Dictionary).get("puzzle", default))
+	return default
 
 
 func boss(id: String) -> Dictionary:

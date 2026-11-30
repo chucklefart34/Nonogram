@@ -1,7 +1,9 @@
 class_name PuzzleSession
 extends RefCounted
-## Rules for one puzzle encounter (which may contain several parts, e.g. the
-## Collector boss or Double Trouble). Pure logic: the UI drives it through
+## Rules for one encounter. In attack mode (the default) the encounter is a
+## fight: each attack is a fresh puzzle the player fills and submits, dealing
+## damage to the enemy. Legacy mode (attack_mode = false) validates every
+## fill instantly and supports multi-part puzzles. Pure logic: the UI drives it through
 ## act()/use_hint()/tick() and listens to its signals. Platform independent.
 
 signal cells_changed(indices: Array)
@@ -14,6 +16,8 @@ signal hint_shown(is_row: bool, idx: int, indices: Array)
 signal cells_unlocked(indices: Array)
 signal part_completed(part: int)
 signal completed
+## Attack mode: the Rush timer ran out, the UI should submit now.
+signal time_up
 signal failed
 
 enum Result { NONE, CHANGED, MISTAKE, BLOCKED }
@@ -56,6 +60,17 @@ var success := false
 var paused := false
 var resumed := false
 
+# --- Attack mode -------------------------------------------------------------
+# Each encounter is a fight: the player solves a fresh puzzle per attack and
+# submits it. Damage = max(0, correct - wrong) x speed multiplier.
+var attack_mode := true
+var enemy := {}           # name, hp, max_hp, hit
+var attack_no := 0
+var attack_elapsed := 0.0
+var attack_par_total := 0.0
+var awaiting_next := false
+var last_attack := {}
+
 
 func start(p_run: RunState, p_node: Dictionary) -> void:
 	run = p_run
@@ -71,7 +86,11 @@ func start(p_run: RunState, p_node: Dictionary) -> void:
 	line_time_bonus = float(boss.get("line_time_bonus", 0))
 	trickster_interval = float(boss.get("trickster_interval", 0))
 	trickster_timer = trickster_interval
+	if attack_mode:
+		parts = 1
 	_load_part(0)
+	if attack_mode:
+		_setup_enemy()
 
 
 func node_type() -> String:
@@ -87,7 +106,22 @@ func has_mod(id: String) -> bool:
 
 
 func par_time() -> float:
+	if attack_mode:
+		return maxf(attack_par_total, 1.0) if attack_par_total > 0.0 else attack_par()
 	return float(total_cells) * 1.6 + 15.0 * float(parts)
+
+
+## Par time for the current attack's puzzle.
+func attack_par() -> float:
+	return float(puzzle.filled_count()) * DB.combat_num("par_per_filled_cell", 1.0) \
+		+ float(puzzle.cell_count()) * DB.combat_num("par_per_cell", 0.35) + DB.combat_num("par_base", 4.0)
+
+
+## Damage multiplier from speed: par / seconds taken, clamped.
+func speed_multiplier(seconds: float = -1.0) -> float:
+	var t := maxf(attack_elapsed if seconds < 0.0 else seconds, 1.0)
+	var m := clampf(attack_par() / t, DB.combat_num("speed_min", 0.5), DB.combat_num("speed_max", 3.0))
+	return snappedf(m, 0.05)
 
 
 func is_perfect() -> bool:
@@ -132,7 +166,7 @@ func _load_part(p: int) -> void:
 	if reveal > 0:
 		reveal_random(reveal)
 	var hp := int(Effects.stat(run, "hints_per_puzzle"))
-	if hp > 0:
+	if hp > 0 and p == 0:
 		run.hints += hp
 
 
@@ -247,6 +281,12 @@ func act(i: int, action: String) -> int:
 		"fill":
 			if c != BoardState.UNKNOWN:
 				return Result.NONE
+			if attack_mode:
+				# No feedback until the attack is submitted.
+				board.set_cell(i, BoardState.FILLED)
+				cells_changed.emit([i])
+				_check_locks()
+				return Result.CHANGED
 			if puzzle.solution[i] == 1:
 				board.set_cell(i, BoardState.FILLED)
 				cells_filled += 1
@@ -269,6 +309,12 @@ func act(i: int, action: String) -> int:
 			board.set_cell(i, BoardState.MARKED)
 			cells_changed.emit([i])
 			_check_locks()
+			return Result.CHANGED
+		"unfill":
+			if c != BoardState.FILLED or not attack_mode:
+				return Result.NONE
+			board.set_cell(i, BoardState.UNKNOWN)
+			cells_changed.emit([i])
 			return Result.CHANGED
 		"unmark":
 			if c != BoardState.MARKED:
@@ -298,6 +344,9 @@ func undo() -> bool:
 
 
 func _after_change(i: int) -> void:
+	if attack_mode:
+		_check_locks()
+		return
 	var x := i % puzzle.width
 	var y := i / puzzle.width
 	_check_line(true, y)
@@ -406,6 +455,16 @@ func lose_hearts(n: int, reason: String) -> void:
 func use_hint() -> bool:
 	if finished or paused or run.hints <= 0:
 		return false
+	# 0) In attack mode, a wrong fill is the most valuable thing to point out.
+	if attack_mode:
+		for i in board.cells.size():
+			if board.cells[i] == BoardState.FILLED and puzzle.solution[i] == 0:
+				board.set_cell(i, BoardState.UNKNOWN, false)
+				_spend_hint()
+				cells_changed.emit([i])
+				hint_shown.emit(true, i / puzzle.width, [i])
+				toast.emit("Hint: one of your fills was wrong", "info")
+				return true
 	# 1) A wrong X mark is the most valuable thing to point out.
 	for i in board.cells.size():
 		if board.cells[i] == BoardState.MARKED and puzzle.solution[i] == 1:
@@ -553,10 +612,14 @@ func tick(delta: float) -> void:
 	if finished or paused:
 		return
 	elapsed += delta
+	attack_elapsed += delta
 	run.add_stat("time", delta)
 	if time_limit > 0.0:
 		time_left -= delta
-		if time_left <= 0.0:
+		if attack_mode and time_left <= 0.0:
+			time_left = 0.0
+			time_up.emit()
+		elif time_left <= 0.0:
 			time_left = 30.0 * (1.0 + Effects.stat(run, "timer_mult"))
 			lose_hearts(1, "Time's up")
 	if trickster_interval > 0.0:
@@ -602,6 +665,137 @@ func next_part() -> void:
 	resources_changed.emit()
 
 
+# --- Attack mode -------------------------------------------------------------
+
+func _setup_enemy() -> void:
+	var type := node_type()
+	var expected := float(puzzle.filled_count())
+	var mult := float(DB.combat_for("hp_attacks", type, 1.3))
+	var hp := int(ceil(expected * mult * (1.0 + DB.combat_num("hp_per_stage", 0.08) * float(run.stage))))
+	var name := ""
+	if is_boss():
+		name = str(boss.get("name", "Boss"))
+	else:
+		var names: Variant = DB.combat_for("enemy_names", type, [])
+		if names is Array and not (names as Array).is_empty():
+			name = str((names as Array)[rng.randi_range(0, (names as Array).size() - 1)])
+		else:
+			name = "Ink Blot"
+	enemy = {"name": name, "hp": maxi(1, hp), "max_hp": maxi(1, hp)}
+
+
+func enemy_alive() -> bool:
+	return int(enemy.get("hp", 0)) > 0
+
+
+## Scores the current board as an attack. Wrong fills are revealed (ERROR),
+## damage is dealt, and wrong fills count as mistakes (hearts past the shield). The UI shows
+## the result, then calls conclude_attack().
+func submit() -> Dictionary:
+	if finished or awaiting_next or not attack_mode:
+		return {}
+	var correct := 0
+	var wrong := 0
+	var total := 0
+	var errs := []
+	for i in board.cells.size():
+		var sol := puzzle.solution[i] == 1
+		if sol:
+			total += 1
+		if board.cells[i] == BoardState.FILLED:
+			if sol:
+				correct += 1
+			else:
+				wrong += 1
+				board.set_cell(i, BoardState.ERROR, false)
+				errs.append(i)
+	var par := attack_par()
+	var speed := speed_multiplier()
+	var bonus := 1.0 + Effects.stat(run, "damage_mult")
+	var forgiven := mini(wrong, forgive_charges)
+	forgive_charges -= forgiven
+	var base := maxi(0, correct - (wrong - forgiven))
+	var damage := int(round(float(base) * speed * bonus))
+	var hp_before := int(enemy.get("hp", 0))
+	enemy["hp"] = maxi(0, hp_before - damage)
+	mistakes += wrong
+	unforgiven += wrong - forgiven
+	cells_filled += correct
+	score_gained += damage * 10
+	attack_par_total += par
+	run.add_stat("cells_filled", correct)
+	if wrong > 0:
+		run.add_stat("mistakes", wrong)
+	var res := {
+		"attack": attack_no + 1, "correct": correct, "wrong": wrong, "total": total,
+		"base": base, "forgiven": forgiven, "time": attack_elapsed, "par": par, "speed": speed, "bonus": bonus,
+		"damage": damage, "hp_before": hp_before, "hp_after": int(enemy["hp"]),
+		"perfect": wrong == 0 and correct == total, "killed": int(enemy["hp"]) <= 0,
+		"hearts_lost": 0, "shielded": 0, "player_dead": false,
+	}
+	paused = true
+	awaiting_next = true
+	if not errs.is_empty():
+		cells_changed.emit(errs)
+	if res["killed"]:
+		run.add_stat("puzzles_solved", 1)
+	# Enemies never attack: wrong fills are mistakes, and mistakes beyond the
+	# free-mistake shield cost hearts.
+	var counted := wrong - forgiven
+	part_unforgiven += counted
+	var over := maxi(0, counted - tolerance)
+	res["shielded"] = counted - over
+	if over > 0:
+		var lost := over * heart_cost
+		penalized += over
+		res["hearts_lost"] = lost
+		run.hearts -= lost
+		if run.hearts <= 0:
+			var ctx := {"session": self}
+			Effects.fire(run, "would_die", ctx)
+			if bool(ctx.get("revived", false)):
+				res["revived"] = true
+		if run.hearts <= 0:
+			run.hearts = 0
+			res["player_dead"] = true
+	if wrong > 0:
+		Effects.fire(run, "mistake", {"session": self})
+	resources_changed.emit()
+	last_attack = res
+	return res
+
+
+## Called by the UI once the attack result has been shown.
+func conclude_attack() -> void:
+	if not awaiting_next:
+		return
+	if bool(last_attack.get("player_dead", false)) or run.hearts <= 0:
+		awaiting_next = false
+		finished = true
+		success = false
+		failed.emit()
+	elif bool(last_attack.get("killed", false)):
+		awaiting_next = false
+		finished = true
+		success = true
+		completed.emit()
+	else:
+		next_attack()
+
+
+## Loads a fresh puzzle for the next attack. The UI runs the countdown and
+## unpauses the session when it ends.
+func next_attack() -> void:
+	awaiting_next = false
+	attack_no += 1
+	attack_elapsed = 0.0
+	paused = true
+	_load_part(attack_no)
+	clues_changed.emit()
+	cells_changed.emit([])
+	resources_changed.emit()
+
+
 # --- Persistence -------------------------------------------------------------
 
 func to_save() -> Dictionary:
@@ -616,6 +810,9 @@ func to_save() -> Dictionary:
 		"inverted_rows": Array(inverted_rows), "inverted_cols": Array(inverted_cols),
 		"row_done": Array(row_done), "col_done": Array(col_done),
 		"rng_state": str(rng.state),
+		"attack_mode": attack_mode, "enemy": enemy, "attack_no": attack_no,
+		"attack_elapsed": attack_elapsed, "attack_par_total": attack_par_total,
+		"awaiting_next": awaiting_next, "last_attack": last_attack,
 	}
 
 
@@ -655,6 +852,17 @@ func resume(p_run: RunState, p_node: Dictionary, s: Dictionary) -> void:
 	inverted_cols = _mask_from(s.get("inverted_cols", []), puzzle.width)
 	row_done = _mask_from(s.get("row_done", []), puzzle.height)
 	col_done = _mask_from(s.get("col_done", []), puzzle.width)
+	attack_mode = bool(s.get("attack_mode", attack_mode))
+	if attack_mode:
+		parts = 1
+	enemy = s.get("enemy", {})
+	attack_no = int(s.get("attack_no", 0))
+	attack_elapsed = float(s.get("attack_elapsed", 0.0))
+	attack_par_total = float(s.get("attack_par_total", 0.0))
+	awaiting_next = bool(s.get("awaiting_next", false))
+	last_attack = s.get("last_attack", {})
+	if attack_mode and enemy.is_empty():
+		_setup_enemy()
 	rng.seed = int(node.get("seed", 1)) + 7
 	var st := str(s.get("rng_state", ""))
 	if st.is_valid_int():

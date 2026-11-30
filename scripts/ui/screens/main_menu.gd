@@ -7,7 +7,7 @@ var _first: Control
 func build() -> void:
 	Game.main.set_bg_tint(UIKit.PURPLE)
 	var m := UIKit.margin(32, 28, 32, 28)
-	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(m)
 	var brand := _brand()
 	var menu := _menu()

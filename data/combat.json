@@ -1,0 +1,36 @@
+{
+  "_doc": "Attack loop tuning. Damage = max(0, correct - wrong) x speed multiplier. Speed multiplier = par / seconds taken, clamped. Enemy HP = (expected filled cells per puzzle) x hp_attacks[type] x (1 + hp_per_stage x stage). Enemies never attack: each wrong fill is a mistake; mistakes past the per-attack free-mistake shield cost hearts.",
+  "countdown_seconds": 3,
+  "speed_min": 0.5,
+  "speed_max": 3.0,
+  "par_per_filled_cell": 1.0,
+  "par_per_cell": 0.35,
+  "par_base": 4.0,
+  "hp_attacks": {
+    "puzzle": 1.3,
+    "elite": 2.2,
+    "challenge": 2.2,
+    "boss": 3.2
+  },
+  "hp_per_stage": 0.08,
+  "enemy_names": {
+    "puzzle": [
+      "Ink Blot",
+      "Smudge",
+      "Paper Moth",
+      "Scribbler",
+      "Dog-Ear",
+      "Inkling"
+    ],
+    "elite": [
+      "Margin Wraith",
+      "Blotted Knight",
+      "Errata Hound",
+      "Palimpsest"
+    ],
+    "challenge": [
+      "The Riddle",
+      "Cipher Shade"
+    ]
+  }
+}

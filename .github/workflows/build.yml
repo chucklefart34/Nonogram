@@ -51,6 +51,24 @@ jobs:
       - name: Run tests
         run: ~/godot/godot --headless --path . res://tests/test_runner.tscn
 
+      - name: Visual smoke test (screenshots)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          xvfb-run -a -s "-screen 0 1700x1400x24" ~/godot/godot --path . --audio-driver Dummy \
+            --resolution 590x1278 res://tests/screenshot_runner.tscn -- --print-shots > shots.log 2>&1 || true
+          cat shots.log
+          cp shots.log build-shots.log
+
+      - name: Upload screenshot log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-log
+          path: build-shots.log
+          if-no-files-found: ignore
+
       - name: Export Windows build
         run: |
           mkdir -p build/windows

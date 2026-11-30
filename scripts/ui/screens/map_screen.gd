@@ -23,7 +23,7 @@ func build() -> void:
 		return
 	Game.main.set_bg_tint(UIKit.PURPLE if run.stage % 2 == 0 else UIKit.BLUE)
 	var root := UIKit.margin(24, 18, 24, 18)
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 
 	var top := UIKit.hbox(12)

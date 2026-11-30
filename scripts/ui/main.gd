@@ -15,7 +15,7 @@ func _ready() -> void:
 	bg = BackgroundFX.new()
 	add_child(bg)
 	safe = MarginContainer.new()
-	safe.set_anchors_preset(Control.PRESET_FULL_RECT)
+	safe.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(safe)
 	screen_root = Control.new()
@@ -52,7 +52,7 @@ func show_screen(s: Control) -> void:
 	current = s
 	s.modulate.a = 0.0
 	screen_root.add_child(s)
-	s.set_anchors_preset(Control.PRESET_FULL_RECT)
+	s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var tw := s.create_tween()
 	tw.tween_property(s, "modulate:a", 1.0, 0.18)
 	if old != null and is_instance_valid(old):

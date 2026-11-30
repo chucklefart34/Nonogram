@@ -225,6 +225,9 @@ func _draw() -> void:
 			elif st == BoardState.ERROR:
 				draw_rect(r.grow(-1.0), Color(colors["error"], 0.16))
 				_draw_x(r, colors["error"], 0.2, maxf(1.5, _cs * 0.1))
+			if session.awaiting_next and p.solution[i] == 1 and st != BoardState.FILLED:
+				# After an attack: show the cells that were missed.
+				draw_rect(r.grow(-_cs * 0.12), Color(UIKit.GOLD, 0.9), false, maxf(1.5, _cs * 0.08))
 			if _err.has(i):
 				draw_rect(r, Color(colors["error"], float(_err[i]) * 1.2))
 			if _unlock.has(i):
@@ -498,9 +501,13 @@ func _notification(what: int) -> void:
 
 
 func _action_for(c: Vector2i, mark_mode: bool) -> String:
+	if session.paused or session.finished:
+		return ""
 	var st := session.board.get_cell(session.puzzle.index(c.x, c.y))
 	if st == BoardState.MARKED:
 		return "unmark"
+	if st == BoardState.FILLED and session.attack_mode:
+		return "unfill"
 	if st != BoardState.UNKNOWN:
 		return ""
 	return "mark" if mark_mode else "fill"
@@ -579,7 +586,9 @@ func _apply(c: Vector2i) -> void:
 	# A stroke only changes cells that match its starting intent.
 	if _stroke_action == "unmark" and st != BoardState.MARKED:
 		return
-	if _stroke_action != "unmark" and st != BoardState.UNKNOWN:
+	if _stroke_action == "unfill" and st != BoardState.FILLED:
+		return
+	if _stroke_action != "unmark" and _stroke_action != "unfill" and st != BoardState.UNKNOWN:
 		return
 	var res := session.act(i, _stroke_action)
 	if res == PuzzleSession.Result.CHANGED:
@@ -596,6 +605,16 @@ func _apply(c: Vector2i) -> void:
 		_stroke_action = ""
 		AudioManager.play("error", 1.0, -6.0)
 	action_result.emit(i, res)
+
+
+## Ends any in-progress stroke (e.g. before submitting an attack).
+func end_stroke_if_any() -> void:
+	if _pressing:
+		_pending = false
+		session.end_stroke()
+		_pressing = false
+		_stroke_action = ""
+		_stroke_cells.clear()
 
 
 func _begin_pinch() -> void:
