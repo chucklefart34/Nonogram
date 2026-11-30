@@ -26,6 +26,14 @@ func _ready() -> void:
 		"test_attack_defeats_enemy",
 		"test_attack_resume",
 		"test_full_run_completes",
+		"test_difficulty_sizes",
+		"test_streak_free_cells",
+		"test_streak_chain_and_forgive",
+		"test_start_upgrades",
+		"test_damage_upgrades",
+		"test_speed_upgrades",
+		"test_bonus_save_roundtrip",
+		"test_full_run_each_difficulty",
 	]
 	for t in tests:
 		_current = t
@@ -389,3 +397,205 @@ func test_attack_resume() -> void:
 	check(int(s2.last_attack["damage"]) == int(s.last_attack["damage"]), "last attack restored")
 	s2.conclude_attack()
 	check(s2.attack_no == 1, "continues with the next attack after resume")
+
+
+# --- Difficulty + upgrades -----------------------------------------------------
+
+func _run_with(difficulty: String, ups: Array = []) -> RunState:
+	var run := _new_run()
+	run.difficulty = difficulty
+	for u in ups:
+		run.add_upgrade(str(u))
+	return run
+
+
+func test_difficulty_sizes() -> void:
+	for d in ["easy", "hard", "hardest"]:
+		var run := _run_with(d)
+		var want := int(DB.difficulty(d).get("size", 0))
+		check(want == {"easy": 4, "hard": 5, "hardest": 6}[d], "%s size %d" % [d, want])
+		for stage in 4:
+			run.stage = stage
+			RunGenerator.begin_stage(run)
+			for opts in run.map:
+				for node in opts:
+					if str(node["type"]) in ["puzzle", "elite", "boss"]:
+						check(int(node["w"]) == want and int(node["h"]) == want, "%s %s is %dx%d" % [d, node["type"], node["w"], node["h"]])
+	# Small grids still produce unique, line-solvable puzzles.
+	for size in [4, 5, 6]:
+		for k in 30:
+			var p := PuzzleGenerator.generate(size, size, 1000 + k * 31 + size, 0.5)
+			var r := NonogramSolver.solve(size, size, p.row_clues, p.col_clues)
+			check(int(r["status"]) == NonogramSolver.Status.SOLVED, "%dx%d puzzle %d unique" % [size, size, k])
+			check(p.filled_count() > 0, "puzzle not empty")
+
+
+func _solution_cells(s: PuzzleSession) -> Array:
+	var out := []
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1 and s.board.cells[i] == BoardState.UNKNOWN:
+			out.append(i)
+	return out
+
+
+func test_streak_free_cells() -> void:
+	var run := _run_with("hardest", ["ink_momentum"])
+	var s := PuzzleSession.new()
+	s.start(run, _node(6, 6))
+	var placed := []
+	s.bonus_placed.connect(func(idx: Array, color: String, _l: String) -> void:
+		placed.append_array(idx)
+		check(color == str(DB.upgrade("ink_momentum")["color"]), "free cell uses upgrade color"))
+	var cells := _solution_cells(s)
+	check(cells.size() >= 6, "enough cells for a streak")
+	for k in 4:
+		s.act(cells[k], "fill")
+	check(placed.is_empty(), "no free cell before 5 in a row")
+	s.act(cells[4], "fill")
+	check(placed.size() == 1, "5 correct in a row -> 1 free cell (got %d)" % placed.size())
+	check(s.puzzle.solution[placed[0]] == 1 and s.board.cells[placed[0]] == BoardState.FILLED, "free cell is correct and filled")
+	check(s.bonus.has(placed[0]), "free cell tracked as upgrade cell")
+	check(s.act(placed[0], "unfill") == PuzzleSession.Result.NONE, "free cells can't be removed")
+	# A wrong fill breaks the streak.
+	var wrong := -1
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 0 and s.board.cells[i] == BoardState.UNKNOWN:
+			wrong = i
+			break
+	s.act(wrong, "fill")
+	check(s.fill_streak == 0, "wrong fill resets streak")
+
+
+func test_streak_chain_and_forgive() -> void:
+	var run := _run_with("hardest", ["hot_streak", "chain_ink", "sure_footing"])
+	var s := PuzzleSession.new()
+	s.start(run, _node(6, 6))
+	var cells := _solution_cells(s)
+	var wrong := -1
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 0:
+			wrong = i
+			break
+	s.act(cells[0], "fill")
+	s.act(wrong, "fill")
+	check(s.fill_streak == 1, "first wrong fill forgiven by Sure Footing")
+	var before := s.bonus.size()
+	s.act(cells[1], "fill")
+	s.act(cells[2], "fill")
+	# Streak hit 3 -> free cell; with Chain Ink that cell counts too.
+	check(s.bonus.size() > before, "hot streak placed a free cell")
+	check(s.fill_streak >= 4, "chain ink counts free cells toward the streak (%d)" % s.fill_streak)
+	check(s.streak_triggers >= 1, "trigger counted")
+
+
+func test_start_upgrades() -> void:
+	var run := _run_with("hardest", ["line_reader", "overlap_sense", "empty_eye", "cornerstone", "head_start", "big_brush"])
+	var s := PuzzleSession.new()
+	s.start(run, _node(6, 6))
+	check(not s.bonus.is_empty(), "start upgrades placed cells")
+	for k in s.bonus:
+		var i := int(k)
+		if s.board.cells[i] == BoardState.FILLED:
+			check(s.puzzle.solution[i] == 1, "upgrade fills are always correct")
+		elif s.board.cells[i] == BoardState.MARKED:
+			check(s.puzzle.solution[i] == 0, "upgrade X marks are always correct")
+	# Line Reader: the row with the biggest clue is complete.
+	var best := -1
+	var best_y := 0
+	for y in s.puzzle.height:
+		var sum := 0
+		for v in s.puzzle.row_clues[y]:
+			sum += v
+		if sum > best:
+			best = sum
+			best_y = y
+	for x in s.puzzle.width:
+		var i := s.puzzle.index(x, best_y)
+		if s.puzzle.solution[i] == 1:
+			check(s.board.cells[i] == BoardState.FILLED, "line reader filled the biggest row")
+	# Every new attack re-applies them.
+	s.attack_elapsed = s.attack_par()
+	s.submit()
+	s.conclude_attack()
+	if not s.finished:
+		check(not s.bonus.is_empty(), "start upgrades apply on the next attack too")
+
+
+func test_damage_upgrades() -> void:
+	var plain := _bot_damage([])
+	check(_bot_damage(["sharp_nib"]) > plain, "Sharp Nib adds damage")
+	check(_bot_damage(["heavy_ink"]) > plain, "Heavy Ink adds damage")
+	check(_bot_damage(["line_breaker"]) > plain, "Line Breaker adds damage")
+	check(_bot_damage(["perfect_strike"]) >= plain * 2 - 1, "Perfect Strike doubles perfect attacks")
+	check(_bot_damage(["head_start", "gilded_cells"]) > _bot_damage(["head_start"]), "Gilded Cells boosts free cells")
+
+
+## Damage of one perfect attack at par time with the given upgrades.
+func _bot_damage(ups: Array) -> int:
+	var run := _run_with("hardest", ups)
+	var s := PuzzleSession.new()
+	s.start(run, _node(6, 6))
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1:
+			s.act(i, "fill")
+	s.attack_elapsed = s.attack_par()
+	return int(s.submit()["damage"])
+
+
+func test_speed_upgrades() -> void:
+	var run := _run_with("hard", ["steady_pace", "adrenaline", "patience"])
+	var s := PuzzleSession.new()
+	s.start(run, _node(5, 5))
+	check(s.speed_multiplier(9999.0) >= 1.0, "Steady Pace floors speed at x1")
+	check(is_equal_approx(s.speed_multiplier(0.01), 4.0), "Adrenaline raises the cap to x4")
+	var run2 := _run_with("hard")
+	var s2 := PuzzleSession.new()
+	s2.start(run2, _node(5, 5))
+	check(s.attack_par() > s2.attack_par(), "Patience lengthens par")
+
+
+func test_bonus_save_roundtrip() -> void:
+	var run := _run_with("hard", ["head_start"])
+	var s := PuzzleSession.new()
+	s.start(run, _node(5, 5))
+	check(not s.bonus.is_empty(), "head start placed a cell")
+	var save: Variant = JSON.parse_string(JSON.stringify(s.to_save()))
+	var s2 := PuzzleSession.new()
+	s2.resume(run, s.node, DB.normalize(save))
+	check(s2.bonus.size() == s.bonus.size(), "upgrade cells restored")
+	for k in s.bonus:
+		check(s2.bonus.has(int(k)) and str(s2.bonus[int(k)]) == str(s.bonus[k]), "upgrade cell color restored")
+
+
+func test_full_run_each_difficulty() -> void:
+	for d in ["easy", "hard", "hardest"]:
+		var run := _run_with(d)
+		RunGenerator.begin_stage(run)
+		var guard := 0
+		while guard < 200:
+			guard += 1
+			var node: Dictionary = run.map[run.step][0]
+			run.current_node = node
+			var type := str(node["type"])
+			if type in ["puzzle", "elite", "boss"]:
+				var s := PuzzleSession.new()
+				s.start(run, node)
+				var rounds := _bot_fight(s, 1.0)
+				check(s.success, "%s: bot beat %s" % [d, type])
+				check(rounds <= 20, "%s: %s took %d attacks" % [d, type, rounds])
+				Rewards.settle(run, s)
+				if type == "boss":
+					if run.is_final_stage():
+						break
+					run.stage += 1
+					RunGenerator.begin_stage(run)
+					continue
+				var offers := RunGenerator.roll_upgrade_choices(run, 3)
+				if not offers.is_empty():
+					run.add_upgrade(str(offers[0]))
+			elif type == "shop":
+				Shop.buy(run, Shop.build(run), "relics", 0)
+			else:
+				EventLogic.resolve(run, DB.event_def(str(node.get("event", ""))), 0)
+			run.step += 1
+		check(run.stage == RunState.STANDARD_STAGES - 1 and run.hearts > 0, "%s run completed" % d)

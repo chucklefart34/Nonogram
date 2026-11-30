@@ -28,7 +28,9 @@ func _run() -> void:
 	Game.goto("menu")
 	await _wait(0.6)
 	await _shot("03_menu_again")
-	Game.new_run("apprentice")
+	Game.new_run("apprentice", "standard", 0, "hardest")
+	for u in ["ink_momentum", "line_reader", "empty_eye", "head_start", "proofreader", "line_breaker"]:
+		Game.run.add_upgrade(u)
 	await _wait(0.6)
 	await _shot("04_map")
 

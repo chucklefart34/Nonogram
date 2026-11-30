@@ -213,6 +213,9 @@ func _draw() -> void:
 					var t := 1.0 - float(_pop[i]) / 0.2
 					k = lerpf(0.5, 1.0, ease(t, 0.4)) + 0.12 * sin(t * PI)
 				var col: Color = colors["fill"]
+				var is_bonus := session.bonus.has(i)
+				if is_bonus:
+					col = Color(str(session.bonus[i]))
 				if _complete_t >= 0.0:
 					var wave := clampf(_complete_t * 2.2 - float(x + y) / float(p.width + p.height) * 1.4, 0.0, 1.0)
 					col = col.lerp(colors["fill_hi"], sin(wave * PI))
@@ -220,8 +223,15 @@ func _draw() -> void:
 				var rr := Rect2(r.get_center() - (r.size * 0.5 - Vector2(inset, inset)) * k, (r.size - Vector2(inset, inset) * 2.0) * k)
 				draw_rect(rr, col)
 				draw_rect(Rect2(rr.position, Vector2(rr.size.x, rr.size.y * 0.18)), Color(1, 1, 1, 0.08))
+				if is_bonus:
+					# Upgrade-placed cell: bright border + spark so it reads as a gift.
+					draw_rect(rr.grow(-_cs * 0.04), Color(col.lightened(0.45), 0.9), false, maxf(1.5, _cs * 0.06))
+					var c := rr.get_center()
+					var sp := _cs * 0.12
+					draw_colored_polygon(PackedVector2Array([c + Vector2(0, -sp), c + Vector2(sp * 0.35, 0), c + Vector2(0, sp), c + Vector2(-sp * 0.35, 0)]), Color(1, 1, 1, 0.75))
 			elif st == BoardState.MARKED:
-				_draw_x(r, colors["mark"], 0.22, maxf(1.2, _cs * 0.07))
+				var mcol: Color = Color(str(session.bonus[i])) if session.bonus.has(i) else colors["mark"]
+				_draw_x(r, mcol, 0.22, maxf(1.2, _cs * (0.09 if session.bonus.has(i) else 0.07)))
 			elif st == BoardState.ERROR:
 				draw_rect(r.grow(-1.0), Color(colors["error"], 0.16))
 				_draw_x(r, colors["error"], 0.2, maxf(1.5, _cs * 0.1))
@@ -311,6 +321,15 @@ func _draw_clues() -> void:
 	var step := _cs * CLUE_F
 	var txt: Color = colors["clue_text"]
 	var done_c: Color = colors["clue_done"]
+	var glow := session.attack_mode and not session.awaiting_next and Effects.stat(session.run, "line_glow") > 0.0
+	if glow:
+		var gc := Color(str(DB.upgrade("proofreader").get("color", "#5ec98a")), 0.35)
+		for y in p.height:
+			if session.line_exact(true, y):
+				draw_rect(Rect2(Vector2(_grid_origin.x - step * maxf(1.0, p.row_clues[y].size()) - _cs * 0.1, _grid_origin.y + y * _cs), Vector2(step * maxf(1.0, p.row_clues[y].size()) + _cs * 0.1, _cs)), gc)
+		for x in p.width:
+			if session.line_exact(false, x):
+				draw_rect(Rect2(Vector2(_grid_origin.x + x * _cs, _grid_origin.y - step * maxf(1.0, p.col_clues[x].size()) - _cs * 0.1), Vector2(_cs, step * maxf(1.0, p.col_clues[x].size()) + _cs * 0.1)), gc)
 	for y in p.height:
 		var nums := _clue_numbers(p.row_clues[y])
 		var hidden := session.hidden_rows[y] == 1 and session.row_done[y] == 0

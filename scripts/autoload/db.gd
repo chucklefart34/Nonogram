@@ -134,6 +134,15 @@ func combat_num(key: String, default: float) -> float:
 	return float(combat.get(key, default))
 
 
+func difficulty(id: String) -> Dictionary:
+	var all: Dictionary = combat.get("difficulties", {})
+	return all.get(id, {})
+
+
+func difficulty_order() -> Array:
+	return combat.get("difficulty_order", [])
+
+
 func combat_for(key: String, type: String, default: Variant) -> Variant:
 	var d: Variant = combat.get(key, {})
 	if d is Dictionary:

@@ -28,6 +28,10 @@ static func for_upgrade(id: String, s: float = 56.0) -> RelicIcon:
 	r.glyph = str(d.get("name", "?")).substr(0, 2).to_upper()
 	r.ring = DB.rarity_color(str(d.get("rarity", "common")))
 	r.fill = UIKit.PURPLE_DARK
+	if d.has("color"):
+		# Attack upgrades use their board color so placed cells match the icon.
+		r.ring = Color(str(d["color"]))
+		r.fill = Color(str(d["color"])).darkened(0.55)
 	r.square = true
 	r.custom_minimum_size = Vector2(s, s)
 	r.tooltip_text = "%s\n%s" % [d.get("name", id), d.get("desc", "")]

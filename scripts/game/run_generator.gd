@@ -103,6 +103,12 @@ static func make_node(run: RunState, type: String, step: int, opt: int) -> Dicti
 			node["event"] = roll_event(run)
 		"rest":
 			node["event"] = str(DB.rest_event.get("id", "campfire"))
+	# Difficulty fixes the grid size of every fight.
+	var gs := run.grid_size()
+	if gs > 0 and type in ["puzzle", "elite", "boss"]:
+		node["w"] = gs
+		node["h"] = gs
+		node["parts"] = 1
 	return node
 
 

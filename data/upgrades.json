@@ -1,22 +1,453 @@
 {
-  "_doc": "Upgrades are permanent for the run and can stack up to 'max'. 'on_take' actions run once when picked.",
+  "_doc": "Upgrades are permanent for the run and can stack up to 'max'. 'on_take' actions run once when picked. Attack upgrades: 'color' tints anything the upgrade places on the board. 'board' effects run each attack: streak {every, cells} places free correct cells after that many correct fills in a row (before submitting); start_reveal, start_line (row|col), start_overlap, start_block, start_corners, start_empty_line act at the start of each attack. Damage stats: damage_per_cell, damage_mult, line_damage, perfect_damage_mult, free_cell_damage, streak_damage, speed_floor, speed_cap_bonus, par_mult. Streak stats: streak_reduce, streak_chain, streak_forgive. line_glow highlights exactly-right lines.",
   "upgrades": [
-    {"id": "vitality", "name": "Vitality", "rarity": "common", "max": 3, "desc": "+1 max heart.", "stats": {"max_hearts": 1}},
-    {"id": "mend", "name": "Mend", "rarity": "common", "max": 99, "desc": "Restore 2 hearts.", "on_take": [{"do": "heal", "amount": 2}]},
-    {"id": "steady_hand", "name": "Steady Hand", "rarity": "uncommon", "max": 3, "desc": "+1 free mistake per puzzle.", "stats": {"mistake_tolerance": 1}},
-    {"id": "coin_pouch", "name": "Coin Pouch", "rarity": "common", "max": 99, "desc": "Gain 20 coins.", "on_take": [{"do": "coins", "amount": 20}]},
-    {"id": "prospector", "name": "Prospector", "rarity": "common", "max": 5, "desc": "+15% coins from puzzles.", "stats": {"coin_mult": 0.15}},
-    {"id": "study", "name": "Study Session", "rarity": "common", "max": 99, "desc": "Gain 2 hints.", "on_take": [{"do": "hints", "amount": 2}]},
-    {"id": "scholarship", "name": "Scholarship", "rarity": "uncommon", "max": 3, "desc": "Gain 1 extra hint every stage.", "stats": {"hints_per_stage": 1}},
-    {"id": "focus", "name": "Focus", "rarity": "common", "max": 5, "desc": "+0.3 score multiplier.", "stats": {"score_mult": 0.3}},
-    {"id": "sharp_ink", "name": "Sharp Ink", "rarity": "uncommon", "max": 3, "desc": "Correct cells are worth +100% points.", "stats": {"cell_score_mult": 1}},
-    {"id": "keen_eye", "name": "Keen Eye", "rarity": "uncommon", "max": 3, "desc": "Reveal 1 correct cell at the start of each puzzle.", "stats": {"puzzle_start_reveal": 1}},
-    {"id": "swiftness", "name": "Swiftness", "rarity": "common", "max": 3, "desc": "+100% speed bonus coins.", "stats": {"speed_bonus_mult": 1}},
-    {"id": "perfectionism", "name": "Perfectionism", "rarity": "uncommon", "max": 3, "desc": "+50% perfect puzzle bonus.", "stats": {"perfect_bonus_mult": 0.5}},
-    {"id": "bargain", "name": "Bargain Hunter", "rarity": "common", "max": 3, "desc": "Shop prices are 10% lower.", "stats": {"shop_discount": 0.1}},
-    {"id": "momentum", "name": "Momentum", "rarity": "uncommon", "max": 3, "desc": "Perfect streaks build multiplier 50% faster.", "stats": {"streak_mult": 0.5}},
-    {"id": "satchel", "name": "Satchel", "rarity": "uncommon", "max": 2, "desc": "+1 consumable slot.", "stats": {"consumable_slots": 1}},
-    {"id": "second_wind", "name": "Second Wind", "rarity": "rare", "max": 1, "desc": "+2 max hearts and restore 2 hearts.", "stats": {"max_hearts": 2}, "on_take": [{"do": "heal", "amount": 2}]},
-    {"id": "clear_sight", "name": "Clear Sight", "rarity": "rare", "max": 1, "desc": "Fog hides 3 fewer clues and timers last 20% longer.", "stats": {"fog_reduce": 3, "timer_mult": 0.2}}
+    {
+      "id": "vitality",
+      "name": "Vitality",
+      "rarity": "common",
+      "max": 3,
+      "desc": "+1 max heart.",
+      "stats": {
+        "max_hearts": 1
+      }
+    },
+    {
+      "id": "mend",
+      "name": "Mend",
+      "rarity": "common",
+      "max": 99,
+      "desc": "Restore 2 hearts.",
+      "on_take": [
+        {
+          "do": "heal",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "steady_hand",
+      "name": "Steady Hand",
+      "rarity": "uncommon",
+      "max": 3,
+      "desc": "+1 free mistake per attack.",
+      "stats": {
+        "mistake_tolerance": 1
+      }
+    },
+    {
+      "id": "coin_pouch",
+      "name": "Coin Pouch",
+      "rarity": "common",
+      "max": 99,
+      "desc": "Gain 20 coins.",
+      "on_take": [
+        {
+          "do": "coins",
+          "amount": 20
+        }
+      ]
+    },
+    {
+      "id": "prospector",
+      "name": "Prospector",
+      "rarity": "common",
+      "max": 5,
+      "desc": "+15% coins from puzzles.",
+      "stats": {
+        "coin_mult": 0.15
+      }
+    },
+    {
+      "id": "study",
+      "name": "Study Session",
+      "rarity": "common",
+      "max": 99,
+      "desc": "Gain 2 hints.",
+      "on_take": [
+        {
+          "do": "hints",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "scholarship",
+      "name": "Scholarship",
+      "rarity": "uncommon",
+      "max": 3,
+      "desc": "Gain 1 extra hint every stage.",
+      "stats": {
+        "hints_per_stage": 1
+      }
+    },
+    {
+      "id": "focus",
+      "name": "Focus",
+      "rarity": "common",
+      "max": 5,
+      "desc": "+0.3 score multiplier.",
+      "stats": {
+        "score_mult": 0.3
+      }
+    },
+    {
+      "id": "sharp_ink",
+      "name": "Sharp Ink",
+      "rarity": "uncommon",
+      "max": 3,
+      "desc": "Correct cells are worth +100% points.",
+      "stats": {
+        "cell_score_mult": 1
+      }
+    },
+    {
+      "id": "keen_eye",
+      "name": "Keen Eye",
+      "rarity": "uncommon",
+      "max": 3,
+      "desc": "Reveal 1 correct cell at the start of each attack.",
+      "stats": {
+        "puzzle_start_reveal": 1
+      }
+    },
+    {
+      "id": "swiftness",
+      "name": "Swiftness",
+      "rarity": "common",
+      "max": 3,
+      "desc": "+100% speed bonus coins.",
+      "stats": {
+        "speed_bonus_mult": 1
+      }
+    },
+    {
+      "id": "perfectionism",
+      "name": "Perfectionism",
+      "rarity": "uncommon",
+      "max": 3,
+      "desc": "+50% perfect puzzle bonus.",
+      "stats": {
+        "perfect_bonus_mult": 0.5
+      }
+    },
+    {
+      "id": "bargain",
+      "name": "Bargain Hunter",
+      "rarity": "common",
+      "max": 3,
+      "desc": "Shop prices are 10% lower.",
+      "stats": {
+        "shop_discount": 0.1
+      }
+    },
+    {
+      "id": "momentum",
+      "name": "Momentum",
+      "rarity": "uncommon",
+      "max": 3,
+      "desc": "Perfect streaks build multiplier 50% faster.",
+      "stats": {
+        "streak_mult": 0.5
+      }
+    },
+    {
+      "id": "satchel",
+      "name": "Satchel",
+      "rarity": "uncommon",
+      "max": 2,
+      "desc": "+1 consumable slot.",
+      "stats": {
+        "consumable_slots": 1
+      }
+    },
+    {
+      "id": "second_wind",
+      "name": "Second Wind",
+      "rarity": "rare",
+      "max": 1,
+      "desc": "+2 max hearts and restore 2 hearts.",
+      "stats": {
+        "max_hearts": 2
+      },
+      "on_take": [
+        {
+          "do": "heal",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "clear_sight",
+      "name": "Clear Sight",
+      "rarity": "rare",
+      "max": 1,
+      "desc": "Fog hides 3 fewer clues and timers last 20% longer.",
+      "stats": {
+        "fog_reduce": 3,
+        "timer_mult": 0.2
+      }
+    },
+    {
+      "id": "ink_momentum",
+      "name": "Ink Momentum",
+      "rarity": "common",
+      "max": 3,
+      "color": "#5ec98a",
+      "desc": "Every 5 correct fills in a row, a free correct cell appears. More copies: +1 free cell.",
+      "board": {
+        "streak": {
+          "every": 5,
+          "cells": 1
+        }
+      }
+    },
+    {
+      "id": "hot_streak",
+      "name": "Hot Streak",
+      "rarity": "uncommon",
+      "max": 2,
+      "color": "#f08a3a",
+      "desc": "Every 3 correct fills in a row, a free correct cell appears.",
+      "board": {
+        "streak": {
+          "every": 3,
+          "cells": 1
+        }
+      }
+    },
+    {
+      "id": "avalanche",
+      "name": "Avalanche",
+      "rarity": "rare",
+      "max": 1,
+      "color": "#e05a6a",
+      "desc": "Every 8 correct fills in a row, 3 free correct cells appear.",
+      "board": {
+        "streak": {
+          "every": 8,
+          "cells": 3
+        }
+      }
+    },
+    {
+      "id": "chain_ink",
+      "name": "Chain Ink",
+      "rarity": "rare",
+      "max": 1,
+      "color": "#d65ad6",
+      "desc": "Free cells count toward your streak, so they can trigger more free cells.",
+      "stats": {
+        "streak_chain": 1
+      }
+    },
+    {
+      "id": "quick_study",
+      "name": "Quick Study",
+      "rarity": "uncommon",
+      "max": 2,
+      "color": "#7fd3ff",
+      "desc": "Streak upgrades trigger 1 fill sooner (minimum 2).",
+      "stats": {
+        "streak_reduce": 1
+      }
+    },
+    {
+      "id": "sure_footing",
+      "name": "Sure Footing",
+      "rarity": "uncommon",
+      "max": 2,
+      "color": "#a0e070",
+      "desc": "Your first wrong fill each attack doesn't break your streak. More copies: more forgiven.",
+      "stats": {
+        "streak_forgive": 1
+      }
+    },
+    {
+      "id": "head_start",
+      "name": "Head Start",
+      "rarity": "common",
+      "max": 3,
+      "color": "#4f86e8",
+      "desc": "Each attack starts with 1 random correct cell filled in.",
+      "board": {
+        "start_reveal": 1
+      }
+    },
+    {
+      "id": "line_reader",
+      "name": "Line Reader",
+      "rarity": "uncommon",
+      "max": 2,
+      "color": "#e0b85a",
+      "desc": "Each attack starts with the row with the biggest clue filled in.",
+      "board": {
+        "start_line": "row"
+      }
+    },
+    {
+      "id": "column_scout",
+      "name": "Column Scout",
+      "rarity": "uncommon",
+      "max": 2,
+      "color": "#46c2c2",
+      "desc": "Each attack starts with the column with the biggest clue filled in.",
+      "board": {
+        "start_line": "col"
+      }
+    },
+    {
+      "id": "overlap_sense",
+      "name": "Overlap Sense",
+      "rarity": "rare",
+      "max": 1,
+      "color": "#b48cff",
+      "desc": "Cells the clues prove on their own (overlaps) are filled in at the start of each attack.",
+      "board": {
+        "start_overlap": 1
+      }
+    },
+    {
+      "id": "big_brush",
+      "name": "Big Brush",
+      "rarity": "uncommon",
+      "max": 2,
+      "color": "#ff7eb6",
+      "desc": "The longest block in the puzzle is painted in at the start of each attack.",
+      "board": {
+        "start_block": 1
+      }
+    },
+    {
+      "id": "cornerstone",
+      "name": "Cornerstone",
+      "rarity": "common",
+      "max": 1,
+      "color": "#c9a36a",
+      "desc": "Correct corner cells are filled in at the start of each attack.",
+      "board": {
+        "start_corners": 1
+      }
+    },
+    {
+      "id": "empty_eye",
+      "name": "Empty Eye",
+      "rarity": "common",
+      "max": 3,
+      "color": "#8fb3c9",
+      "desc": "Each attack starts with the empty cells of 1 random row marked with X.",
+      "board": {
+        "start_empty_line": 1
+      }
+    },
+    {
+      "id": "proofreader",
+      "name": "Proofreader",
+      "rarity": "rare",
+      "max": 1,
+      "color": "#5ec98a",
+      "desc": "Clues of rows and columns you've filled exactly right glow before you submit.",
+      "stats": {
+        "line_glow": 1
+      }
+    },
+    {
+      "id": "sharp_nib",
+      "name": "Sharp Nib",
+      "rarity": "common",
+      "max": 5,
+      "color": "#e8e0c8",
+      "desc": "+0.5 damage per correct cell.",
+      "stats": {
+        "damage_per_cell": 0.5
+      }
+    },
+    {
+      "id": "heavy_ink",
+      "name": "Heavy Ink",
+      "rarity": "uncommon",
+      "max": 3,
+      "color": "#6a4fc0",
+      "desc": "+25% attack damage.",
+      "stats": {
+        "damage_mult": 0.25
+      }
+    },
+    {
+      "id": "line_breaker",
+      "name": "Line Breaker",
+      "rarity": "uncommon",
+      "max": 3,
+      "color": "#ffcf5a",
+      "desc": "+3 damage for each row or column that is exactly right when you submit.",
+      "stats": {
+        "line_damage": 3
+      }
+    },
+    {
+      "id": "perfect_strike",
+      "name": "Perfect Strike",
+      "rarity": "rare",
+      "max": 2,
+      "color": "#ffe39a",
+      "desc": "Perfect attacks (every cell right, nothing wrong) deal +100% damage.",
+      "stats": {
+        "perfect_damage_mult": 1
+      }
+    },
+    {
+      "id": "gilded_cells",
+      "name": "Gilded Cells",
+      "rarity": "uncommon",
+      "max": 3,
+      "color": "#f5c542",
+      "desc": "Cells placed by upgrades deal +2 damage each.",
+      "stats": {
+        "free_cell_damage": 2
+      }
+    },
+    {
+      "id": "combo_strike",
+      "name": "Combo Strike",
+      "rarity": "common",
+      "max": 3,
+      "color": "#ff9a5a",
+      "desc": "+4 damage each time a streak upgrade triggers.",
+      "stats": {
+        "streak_damage": 4
+      }
+    },
+    {
+      "id": "steady_pace",
+      "name": "Steady Pace",
+      "rarity": "uncommon",
+      "max": 1,
+      "color": "#9a92b0",
+      "desc": "Your speed multiplier never drops below x1.",
+      "stats": {
+        "speed_floor": 1
+      }
+    },
+    {
+      "id": "adrenaline",
+      "name": "Adrenaline",
+      "rarity": "uncommon",
+      "max": 2,
+      "color": "#ff5a8a",
+      "desc": "Maximum speed multiplier +1.",
+      "stats": {
+        "speed_cap_bonus": 1
+      }
+    },
+    {
+      "id": "patience",
+      "name": "Patience",
+      "rarity": "common",
+      "max": 3,
+      "color": "#8ad0b0",
+      "desc": "Par time +25%, making speed bonuses easier.",
+      "stats": {
+        "par_mult": 0.25
+      }
+    }
   ]
 }

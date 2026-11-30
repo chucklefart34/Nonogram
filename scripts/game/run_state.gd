@@ -13,6 +13,7 @@ var seed_value: int = 0
 var mode: String = "standard"  # standard | daily | endless
 var class_id: String = "apprentice"
 var heat: int = 0
+var difficulty: String = ""  # easy | hard | hardest ("" = legacy growing grids)
 var stage: int = 0
 var step: int = 0
 var map: Array = []
@@ -68,6 +69,11 @@ static func create(p_class: String, p_mode: String, p_heat: int, p_seed: int, pr
 
 
 # --- Derived values -------------------------------------------------------
+
+## Fixed grid size for this run's fights, or 0 for legacy growing grids.
+func grid_size() -> int:
+	return int(DB.difficulty(difficulty).get("size", 0))
+
 
 func max_hearts() -> int:
 	return maxi(1, base_max_hearts + int(Effects.stat(self, "max_hearts")))
@@ -187,7 +193,7 @@ func add_stat(key: String, amount: Variant) -> void:
 
 func to_dict() -> Dictionary:
 	return {
-		"seed": seed_value, "mode": mode, "class_id": class_id, "heat": heat,
+		"seed": seed_value, "mode": mode, "class_id": class_id, "heat": heat, "difficulty": difficulty,
 		"stage": stage, "step": step, "map": map, "path": path,
 		"hearts": hearts, "base_max_hearts": base_max_hearts, "coins": coins, "score": score,
 		"hints": hints, "streak": streak, "consumables": consumables, "relics": relics,
@@ -204,6 +210,7 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.mode = str(d.get("mode", "standard"))
 	r.class_id = str(d.get("class_id", "apprentice"))
 	r.heat = int(d.get("heat", 0))
+	r.difficulty = str(d.get("difficulty", ""))
 	r.stage = int(d.get("stage", 0))
 	r.step = int(d.get("step", 0))
 	r.map = d.get("map", [])

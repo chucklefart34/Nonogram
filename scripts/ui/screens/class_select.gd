@@ -7,6 +7,9 @@ var _cards := {}
 var _start: Button
 var _heat_label: Label
 var _heat_desc: Label
+var _difficulty := ""
+var _diff_buttons := {}
+var _diff_desc: Label
 
 
 func build() -> void:
@@ -39,6 +42,7 @@ func build() -> void:
 		grid.add_child(card)
 		_cards[id] = card
 	v.add_child(UIKit.scroll(grid))
+	v.add_child(_difficulty_panel())
 
 	if Game.profile.heat_available() and mode != "daily":
 		var hp := UIKit.panel(UIKit.PANEL, 20, 16)
@@ -64,6 +68,44 @@ func build() -> void:
 	_start = UIKit.button("Begin Run", _begin, "PrimaryButton", 100)
 	v.add_child(_start)
 	_select(_selected)
+
+
+func _difficulty_panel() -> Control:
+	if _difficulty.is_empty():
+		_difficulty = str(Game.settings.get("difficulty", DB.combat.get("default_difficulty", "hard")))
+	var p := UIKit.panel(UIKit.PANEL, 20, 14)
+	var dv := UIKit.vbox(8)
+	p.add_child(dv)
+	dv.add_child(UIKit.label("Difficulty", UIKit.FS_BODY, UIKit.GOLD))
+	var row := UIKit.hbox(10)
+	_diff_buttons.clear()
+	for id in DB.difficulty_order():
+		var d: Dictionary = DB.difficulty(str(id))
+		var size := int(d.get("size", 5))
+		var b := UIKit.button("%s  %dx%d" % [d.get("name", id), size, size], _set_difficulty.bind(str(id)), "Button", 84)
+		UIKit.expand(b)
+		b.tooltip_text = str(d.get("desc", ""))
+		row.add_child(b)
+		_diff_buttons[str(id)] = b
+	dv.add_child(row)
+	_diff_desc = UIKit.label("", UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	dv.add_child(_diff_desc)
+	_set_difficulty(_difficulty)
+	return p
+
+
+func _set_difficulty(id: String) -> void:
+	if DB.difficulty(id).is_empty():
+		id = str(DB.combat.get("default_difficulty", "hard"))
+	_difficulty = id
+	Game.settings["difficulty"] = id
+	for k in _diff_buttons:
+		var b: Button = _diff_buttons[k]
+		b.theme_type_variation = &"GoldButton" if k == id else &"Button"
+	if _diff_desc != null:
+		var d: Dictionary = DB.difficulty(id)
+		var bonus := int(round((float(d.get("lumens_mult", 1.0)) - 1.0) * 100.0))
+		_diff_desc.text = str(d.get("desc", "")) + ("  Lumens +%d%%." % bonus if bonus > 0 else "")
 
 
 func _medallion(name_text: String, color: Color) -> RelicIcon:
@@ -103,7 +145,8 @@ func _set_heat(h: int) -> void:
 
 
 func _begin() -> void:
-	Game.new_run(_selected, str(params.get("mode", "standard")), _heat)
+	Game.save_settings()
+	Game.new_run(_selected, str(params.get("mode", "standard")), _heat, _difficulty)
 
 
 func default_focus() -> Control:

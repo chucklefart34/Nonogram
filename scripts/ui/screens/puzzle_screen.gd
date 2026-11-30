@@ -47,6 +47,7 @@ func _ready() -> void:
 	session.completed.connect(_on_completed)
 	session.failed.connect(_on_failed)
 	session.time_up.connect(_on_time_up)
+	session.bonus_placed.connect(_on_bonus_placed)
 	if session.attack_mode and not session.awaiting_next and not session.finished:
 		_start_countdown()
 	super()
@@ -60,7 +61,7 @@ func _exit_tree() -> void:
 			[session.line_completed, _on_line], [session.toast, _on_toast], [session.hint_shown, _on_hint],
 			[session.cells_unlocked, _on_unlocked], [session.part_completed, _on_part_completed],
 			[session.completed, _on_completed], [session.failed, _on_failed],
-			[session.time_up, _on_time_up]]:
+			[session.time_up, _on_time_up], [session.bonus_placed, _on_bonus_placed]]:
 		var sig: Signal = pair[0]
 		var cb: Callable = pair[1]
 		if sig.is_connected(cb):
@@ -685,9 +686,27 @@ func _show_result(res: Dictionary, animate: bool) -> void:
 	p.add_child(v)
 	var line1 := "%d correct   ·   %d wrong   ·   %d missed" % [int(res["correct"]), int(res["wrong"]), int(res["total"]) - int(res["correct"])]
 	v.add_child(UIKit.label(line1, UIKit.FS_SMALL + 2, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER, true))
-	var base_txt := "%d - %d" % [int(res["correct"]), int(res["wrong"]) - int(res.get("forgiven", 0))]
-	var line2 := "(%s) x%.2f speed  =  %d damage" % [base_txt, float(res["speed"]) * float(res.get("bonus", 1.0)), int(res["damage"])]
+	var per_cell := float(res.get("per_cell", 1.0))
+	var cells_txt := str(int(res["correct"])) if is_equal_approx(per_cell, 1.0) else "%dx%s" % [int(res["correct"]), str(snappedf(per_cell, 0.1))]
+	var base_txt := "%s - %d" % [cells_txt, int(res["wrong"]) - int(res.get("forgiven", 0))]
+	var extra_total := 0.0
+	var extras: Array = res.get("extras", [])
+	for e in extras:
+		extra_total += float(e["amount"])
+	if extra_total > 0.0:
+		base_txt += " + %d" % int(round(extra_total))
+	var mult := float(res["speed"]) * float(res.get("bonus", 1.0))
+	var line2 := "(%s) x%.2f  =  %d damage" % [base_txt, mult, int(res["damage"])]
 	v.add_child(UIKit.label(line2, UIKit.FS_BODY, UIKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
+	if not extras.is_empty() or int(res.get("free_cells", 0)) > 0 or float(res.get("bonus", 1.0)) > 1.0:
+		var bits := []
+		if int(res.get("free_cells", 0)) > 0:
+			bits.append("%d free cell%s" % [int(res["free_cells"]), "" if int(res["free_cells"]) == 1 else "s"])
+		for e in extras:
+			bits.append("%s +%d" % [e["label"], int(round(float(e["amount"])))])
+		if float(res.get("bonus", 1.0)) > 1.0:
+			bits.append("damage x%.2f" % float(res["bonus"]))
+		v.add_child(UIKit.label("  ·  ".join(bits), UIKit.FS_SMALL, UIKit.PURPLE.lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, true))
 	v.add_child(UIKit.label("%s  (par %s)" % [UIKit.format_time(float(res["time"])), UIKit.format_time(float(res["par"]))],
 		UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	var note := ""
@@ -742,3 +761,14 @@ func _continue() -> void:
 	_lines_this_puzzle = 0
 	_start_countdown()
 	rebuild()
+
+
+func _on_bonus_placed(indices: Array, color: String, label: String) -> void:
+	if board == null or toasts == null or indices.is_empty() or _countdown >= 0.0:
+		return
+	var c := Color(color)
+	var i: int = indices[0]
+	var pos := board.cell_center_global(i) - get_global_rect().position
+	toasts.float_text("+%s" % label if indices.size() == 1 else "+%d %s" % [indices.size(), label], pos, c.lightened(0.2), UIKit.FS_BODY)
+	AudioManager.play("coin", 1.1, -4.0)
+	Haptics.medium()

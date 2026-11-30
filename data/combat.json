@@ -1,5 +1,5 @@
 {
-  "_doc": "Attack loop tuning. Damage = max(0, correct - wrong) x speed multiplier. Speed multiplier = par / seconds taken, clamped. Enemy HP = (expected filled cells per puzzle) x hp_attacks[type] x (1 + hp_per_stage x stage). Enemies never attack: each wrong fill is a mistake; mistakes past the per-attack free-mistake shield cost hearts.",
+  "_doc": "Attack loop tuning. Damage = max(0, correct - wrong) x speed multiplier. Speed multiplier = par / seconds taken, clamped. Enemy HP = (expected filled cells per puzzle) x hp_attacks[type] x (1 + hp_per_stage x stage). Enemies never attack: each wrong fill is a mistake; mistakes past the per-attack free-mistake shield cost hearts. Difficulty fixes the grid size for every fight; enemies gain hp_per_stage HP per stage instead of growing the grid.",
   "countdown_seconds": 3,
   "speed_min": 0.5,
   "speed_max": 3.0,
@@ -12,7 +12,7 @@
     "challenge": 2.2,
     "boss": 3.2
   },
-  "hp_per_stage": 0.08,
+  "hp_per_stage": 0.3,
   "enemy_names": {
     "puzzle": [
       "Ink Blot",
@@ -32,5 +32,34 @@
       "The Riddle",
       "Cipher Shade"
     ]
-  }
+  },
+  "default_difficulty": "hard",
+  "difficulties": {
+    "easy": {
+      "name": "Easy",
+      "size": 4,
+      "desc": "4x4 grids. A gentle start.",
+      "lumens_mult": 1.0,
+      "hp_mult": 1.0
+    },
+    "hard": {
+      "name": "Hard",
+      "size": 5,
+      "desc": "5x5 grids. The intended challenge.",
+      "lumens_mult": 1.25,
+      "hp_mult": 1.0
+    },
+    "hardest": {
+      "name": "Hardest",
+      "size": 6,
+      "desc": "6x6 grids. For seasoned scribes.",
+      "lumens_mult": 1.6,
+      "hp_mult": 1.0
+    }
+  },
+  "difficulty_order": [
+    "easy",
+    "hard",
+    "hardest"
+  ]
 }

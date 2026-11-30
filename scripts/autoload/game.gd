@@ -172,7 +172,9 @@ func has_saved_run() -> bool:
 	return Saves.has_run()
 
 
-func new_run(class_id: String, mode: String = "standard", heat: int = 0) -> void:
+func new_run(class_id: String, mode: String = "standard", heat: int = 0, difficulty: String = "") -> void:
+	if difficulty.is_empty():
+		difficulty = str(settings.get("difficulty", DB.combat.get("default_difficulty", "hard")))
 	var seed_value: int
 	if mode == "daily":
 		seed_value = daily_seed()
@@ -181,6 +183,7 @@ func new_run(class_id: String, mode: String = "standard", heat: int = 0) -> void
 	else:
 		seed_value = int(Time.get_unix_time_from_system() * 1000.0) % 2000000000 + randi() % 1000
 	run = RunState.create(class_id, mode, heat, seed_value, profile)
+	run.difficulty = difficulty
 	for rid in run.relics:
 		profile.discovered_relics[rid] = true
 	profile.add_stat("runs_started", 1)
@@ -396,6 +399,11 @@ func end_run(won: bool, abandoned: bool = false) -> void:
 		var bonus := int(round(total * 0.25 * run.heat))
 		lines.append(["Heat %d bonus" % run.heat, bonus])
 		total += bonus
+	var dmult := float(DB.difficulty(run.difficulty).get("lumens_mult", 1.0))
+	if dmult > 1.0:
+		var dbonus := int(round(total * (dmult - 1.0)))
+		lines.append(["%s difficulty" % str(DB.difficulty(run.difficulty).get("name", "")), dbonus])
+		total += dbonus
 	if abandoned:
 		total = int(total / 2)
 		lines.append(["Abandoned (halved)", 0])

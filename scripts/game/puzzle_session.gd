@@ -18,6 +18,8 @@ signal part_completed(part: int)
 signal completed
 ## Attack mode: the Rush timer ran out, the UI should submit now.
 signal time_up
+## Cells placed for free by an upgrade (filled or X), drawn in its color.
+signal bonus_placed(indices: Array, color: String, label: String)
 signal failed
 
 enum Result { NONE, CHANGED, MISTAKE, BLOCKED }
@@ -70,6 +72,10 @@ var attack_elapsed := 0.0
 var attack_par_total := 0.0
 var awaiting_next := false
 var last_attack := {}
+var bonus := {}            # cell index -> color hex, cells placed by upgrades
+var fill_streak := 0       # correct fills in a row this attack (before submit)
+var streak_triggers := 0   # streak upgrades fired this attack
+var streak_forgives := 0   # wrong fills forgiven for the streak this attack
 
 
 func start(p_run: RunState, p_node: Dictionary) -> void:
@@ -113,14 +119,17 @@ func par_time() -> float:
 
 ## Par time for the current attack's puzzle.
 func attack_par() -> float:
-	return float(puzzle.filled_count()) * DB.combat_num("par_per_filled_cell", 1.0) \
+	var base := float(puzzle.filled_count()) * DB.combat_num("par_per_filled_cell", 1.0) \
 		+ float(puzzle.cell_count()) * DB.combat_num("par_per_cell", 0.35) + DB.combat_num("par_base", 4.0)
+	return base * (1.0 + Effects.stat(run, "par_mult"))
 
 
 ## Damage multiplier from speed: par / seconds taken, clamped.
 func speed_multiplier(seconds: float = -1.0) -> float:
 	var t := maxf(attack_elapsed if seconds < 0.0 else seconds, 1.0)
-	var m := clampf(attack_par() / t, DB.combat_num("speed_min", 0.5), DB.combat_num("speed_max", 3.0))
+	var lo := maxf(DB.combat_num("speed_min", 0.5), Effects.stat(run, "speed_floor"))
+	var hi := maxf(lo, DB.combat_num("speed_max", 3.0) + Effects.stat(run, "speed_cap_bonus"))
+	var m := clampf(attack_par() / t, lo, hi)
 	return snappedf(m, 0.05)
 
 
@@ -168,6 +177,12 @@ func _load_part(p: int) -> void:
 	var hp := int(Effects.stat(run, "hints_per_puzzle"))
 	if hp > 0 and p == 0:
 		run.hints += hp
+	if attack_mode:
+		bonus = {}
+		fill_streak = 0
+		streak_triggers = 0
+		streak_forgives = 0
+		_apply_start_upgrades()
 
 
 func _reset_masks() -> void:
@@ -286,6 +301,7 @@ func act(i: int, action: String) -> int:
 				board.set_cell(i, BoardState.FILLED)
 				cells_changed.emit([i])
 				_check_locks()
+				_track_streak(puzzle.solution[i] == 1)
 				return Result.CHANGED
 			if puzzle.solution[i] == 1:
 				board.set_cell(i, BoardState.FILLED)
@@ -311,13 +327,13 @@ func act(i: int, action: String) -> int:
 			_check_locks()
 			return Result.CHANGED
 		"unfill":
-			if c != BoardState.FILLED or not attack_mode:
+			if c != BoardState.FILLED or not attack_mode or bonus.has(i):
 				return Result.NONE
 			board.set_cell(i, BoardState.UNKNOWN)
 			cells_changed.emit([i])
 			return Result.CHANGED
 		"unmark":
-			if c != BoardState.MARKED:
+			if c != BoardState.MARKED or bonus.has(i):
 				return Result.NONE
 			board.set_cell(i, BoardState.UNKNOWN)
 			cells_changed.emit([i])
@@ -671,6 +687,7 @@ func _setup_enemy() -> void:
 	var type := node_type()
 	var expected := float(puzzle.filled_count())
 	var mult := float(DB.combat_for("hp_attacks", type, 1.3))
+	mult *= float(DB.difficulty(run.difficulty).get("hp_mult", 1.0)) if not run.difficulty.is_empty() else 1.0
 	var hp := int(ceil(expected * mult * (1.0 + DB.combat_num("hp_per_stage", 0.08) * float(run.stage))))
 	var name := ""
 	if is_boss():
@@ -711,11 +728,36 @@ func submit() -> Dictionary:
 				errs.append(i)
 	var par := attack_par()
 	var speed := speed_multiplier()
-	var bonus := 1.0 + Effects.stat(run, "damage_mult")
 	var forgiven := mini(wrong, forgive_charges)
 	forgive_charges -= forgiven
-	var base := maxi(0, correct - (wrong - forgiven))
-	var damage := int(round(float(base) * speed * bonus))
+	# Flat damage: cells, then upgrade bonuses.
+	var per_cell := 1.0 + Effects.stat(run, "damage_per_cell")
+	var free_cells := 0
+	for k in bonus:
+		var bi := int(k)
+		if board.cells[bi] == BoardState.FILLED and puzzle.solution[bi] == 1:
+			free_cells += 1
+	var exact := exact_lines()
+	var extras := []
+	var fc_dmg := Effects.stat(run, "free_cell_damage")
+	if fc_dmg > 0.0 and free_cells > 0:
+		extras.append({"label": "Gilded cells x%d" % free_cells, "amount": fc_dmg * free_cells})
+	var st_dmg := Effects.stat(run, "streak_damage")
+	if st_dmg > 0.0 and streak_triggers > 0:
+		extras.append({"label": "Combo x%d" % streak_triggers, "amount": st_dmg * streak_triggers})
+	var ln_dmg := Effects.stat(run, "line_damage")
+	if ln_dmg > 0.0 and exact > 0:
+		extras.append({"label": "Exact lines x%d" % exact, "amount": ln_dmg * exact})
+	var flat := 0.0
+	for e in extras:
+		flat += float(e["amount"])
+	var base_f := maxf(0.0, float(correct) * per_cell - float(wrong - forgiven) + flat)
+	var base := int(round(base_f))
+	var perfect := wrong == 0 and correct == total
+	var dmg_mult := 1.0 + Effects.stat(run, "damage_mult")
+	if perfect:
+		dmg_mult *= 1.0 + Effects.stat(run, "perfect_damage_mult")
+	var damage := int(round(base_f * speed * dmg_mult))
 	var hp_before := int(enemy.get("hp", 0))
 	enemy["hp"] = maxi(0, hp_before - damage)
 	mistakes += wrong
@@ -728,9 +770,10 @@ func submit() -> Dictionary:
 		run.add_stat("mistakes", wrong)
 	var res := {
 		"attack": attack_no + 1, "correct": correct, "wrong": wrong, "total": total,
-		"base": base, "forgiven": forgiven, "time": attack_elapsed, "par": par, "speed": speed, "bonus": bonus,
+		"base": base, "per_cell": per_cell, "extras": extras, "free_cells": free_cells,
+		"forgiven": forgiven, "time": attack_elapsed, "par": par, "speed": speed, "bonus": dmg_mult,
 		"damage": damage, "hp_before": hp_before, "hp_after": int(enemy["hp"]),
-		"perfect": wrong == 0 and correct == total, "killed": int(enemy["hp"]) <= 0,
+		"perfect": perfect, "killed": int(enemy["hp"]) <= 0,
 		"hearts_lost": 0, "shielded": 0, "player_dead": false,
 	}
 	paused = true
@@ -796,6 +839,228 @@ func next_attack() -> void:
 	resources_changed.emit()
 
 
+# --- Upgrade board effects -----------------------------------------------------
+
+## Board-affecting upgrade definitions owned by the run, with stack counts.
+func _board_defs() -> Array:
+	var out := []
+	for uid in run.upgrades:
+		var d: Dictionary = DB.upgrade(str(uid))
+		if d.has("board"):
+			out.append({"def": d, "count": int(run.upgrades[uid])})
+	for rid in run.relics:
+		var d: Dictionary = DB.relic(str(rid))
+		if d.has("board"):
+			out.append({"def": d, "count": 1})
+	return out
+
+
+func _apply_start_upgrades() -> void:
+	for e in _board_defs():
+		var d: Dictionary = e["def"]
+		var n: int = e["count"]
+		var b: Dictionary = d["board"]
+		var col := str(d.get("color", "#4f86e8"))
+		var label := str(d.get("name", ""))
+		if b.has("start_overlap"):
+			_place(_overlap_cells(), col, label)
+		if b.has("start_line"):
+			for k in n:
+				_place(_biggest_line(str(b["start_line"]) == "row"), col, label)
+		if b.has("start_block"):
+			for k in n:
+				_place(_longest_block(), col, label)
+		if b.has("start_corners"):
+			var corners := []
+			for i in [0, puzzle.width - 1, puzzle.cell_count() - puzzle.width, puzzle.cell_count() - 1]:
+				if puzzle.solution[i] == 1:
+					corners.append(i)
+			_place(corners, col, label)
+		if b.has("start_reveal"):
+			var cells := _free_solution_cells()
+			_shuffle(cells)
+			_place(cells.slice(0, int(b["start_reveal"]) * n), col, label)
+		if b.has("start_empty_line"):
+			for k in int(b["start_empty_line"]) * n:
+				_place_marks_random_row(col, label)
+
+
+## Fills the given cells (only empty, correct ones) as free upgrade cells.
+func _place(cells: Array, color: String, label: String) -> Array:
+	var placed := []
+	for c in cells:
+		var i := int(c)
+		if puzzle.solution[i] != 1 or board.cells[i] == BoardState.FILLED:
+			continue
+		board.locked[i] = 0
+		board.set_cell(i, BoardState.FILLED, false)
+		bonus[i] = color
+		placed.append(i)
+	if not placed.is_empty():
+		cells_changed.emit(placed)
+		_check_locks()
+		bonus_placed.emit(placed, color, label)
+	return placed
+
+
+func _place_marks_random_row(color: String, label: String) -> void:
+	var rows := []
+	for y in puzzle.height:
+		for x in puzzle.width:
+			var i := puzzle.index(x, y)
+			if puzzle.solution[i] == 0 and board.cells[i] == BoardState.UNKNOWN:
+				rows.append(y)
+				break
+	if rows.is_empty():
+		return
+	var y: int = rows[rng.randi_range(0, rows.size() - 1)]
+	var placed := []
+	for x in puzzle.width:
+		var i := puzzle.index(x, y)
+		if puzzle.solution[i] == 0 and board.cells[i] == BoardState.UNKNOWN:
+			board.set_cell(i, BoardState.MARKED, false)
+			bonus[i] = color
+			placed.append(i)
+	cells_changed.emit(placed)
+	_check_locks()
+	bonus_placed.emit(placed, color, label)
+
+
+func _free_solution_cells() -> Array:
+	var out := []
+	for i in board.cells.size():
+		if puzzle.solution[i] == 1 and board.cells[i] == BoardState.UNKNOWN:
+			out.append(i)
+	return out
+
+
+## Unfilled solution cells of the line with the largest clue sum.
+func _biggest_line(is_row: bool) -> Array:
+	var best := -1
+	var best_idx := -1
+	var n := puzzle.height if is_row else puzzle.width
+	for k in n:
+		var cl: PackedInt32Array = puzzle.row_clues[k] if is_row else puzzle.col_clues[k]
+		var sum := 0
+		for v in cl:
+			sum += v
+		var cells := _line_cells(is_row, k)
+		var open := 0
+		for i in cells:
+			if puzzle.solution[i] == 1 and board.cells[i] != BoardState.FILLED:
+				open += 1
+		if open > 0 and sum > best:
+			best = sum
+			best_idx = k
+	return _line_cells(is_row, best_idx) if best_idx >= 0 else []
+
+
+func _line_cells(is_row: bool, k: int) -> Array:
+	var out := []
+	var n := puzzle.width if is_row else puzzle.height
+	for j in n:
+		out.append(puzzle.index(j, k) if is_row else puzzle.index(k, j))
+	return out
+
+
+## Cells of the longest single block (row or column) not yet fully filled.
+func _longest_block() -> Array:
+	var best := []
+	for is_row in [true, false]:
+		var n := puzzle.height if is_row else puzzle.width
+		for k in n:
+			var run_cells := []
+			for i in _line_cells(is_row, k) + [-1]:
+				if i >= 0 and puzzle.solution[i] == 1:
+					run_cells.append(i)
+					continue
+				var open := false
+				for c in run_cells:
+					if board.cells[c] != BoardState.FILLED:
+						open = true
+				if open and run_cells.size() > best.size():
+					best = run_cells.duplicate()
+				run_cells = []
+	return best
+
+
+## Cells provable from each line's clue alone on an empty board.
+func _overlap_cells() -> Array:
+	var out := []
+	for is_row in [true, false]:
+		var n := puzzle.height if is_row else puzzle.width
+		for k in n:
+			if (is_row and hidden_rows[k] == 1) or (not is_row and hidden_cols[k] == 1):
+				continue
+			var cells := _line_cells(is_row, k)
+			var line := PackedInt32Array()
+			for i in cells:
+				line.append(LineSolver.UNKNOWN)
+			var cl: PackedInt32Array = puzzle.row_clues[k] if is_row else puzzle.col_clues[k]
+			var r := LineSolver.solve_line(line, cl)
+			for j in r.size():
+				if r[j] == LineSolver.FILLED and not out.has(cells[j]):
+					out.append(cells[j])
+	return out
+
+
+## Streak upgrades: every N correct fills in a row places free correct cells.
+func _track_streak(correct: bool) -> void:
+	if not correct:
+		if streak_forgives < int(Effects.stat(run, "streak_forgive")):
+			streak_forgives += 1
+		else:
+			fill_streak = 0
+		return
+	_bump_streak(0)
+
+
+func _bump_streak(depth: int) -> void:
+	fill_streak += 1
+	if depth > 12:
+		return
+	var reduce := int(Effects.stat(run, "streak_reduce"))
+	var chain := Effects.stat(run, "streak_chain") > 0.0
+	for e in _board_defs():
+		var d: Dictionary = e["def"]
+		var st: Variant = d["board"].get("streak", null)
+		if not (st is Dictionary):
+			continue
+		var every := maxi(2, int(st.get("every", 5)) - reduce)
+		if fill_streak % every != 0:
+			continue
+		var cells := _free_solution_cells()
+		_shuffle(cells)
+		var want := int(st.get("cells", 1)) + int(e["count"]) - 1
+		var placed := _place(cells.slice(0, want), str(d.get("color", "#5ec98a")), str(d.get("name", "")))
+		if placed.is_empty():
+			continue
+		streak_triggers += 1
+		if chain:
+			for k in placed.size():
+				_bump_streak(depth + 1)
+
+
+## Rows + columns whose filled cells exactly match the solution right now.
+func exact_lines() -> int:
+	var n := 0
+	for y in puzzle.height:
+		if line_exact(true, y):
+			n += 1
+	for x in puzzle.width:
+		if line_exact(false, x):
+			n += 1
+	return n
+
+
+func line_exact(is_row: bool, k: int) -> bool:
+	for i in _line_cells(is_row, k):
+		var filled: bool = board.cells[i] == BoardState.FILLED
+		if filled != (puzzle.solution[i] == 1):
+			return false
+	return true
+
+
 # --- Persistence -------------------------------------------------------------
 
 func to_save() -> Dictionary:
@@ -813,6 +1078,8 @@ func to_save() -> Dictionary:
 		"attack_mode": attack_mode, "enemy": enemy, "attack_no": attack_no,
 		"attack_elapsed": attack_elapsed, "attack_par_total": attack_par_total,
 		"awaiting_next": awaiting_next, "last_attack": last_attack,
+		"bonus": bonus, "fill_streak": fill_streak, "streak_triggers": streak_triggers,
+		"streak_forgives": streak_forgives,
 	}
 
 
@@ -861,6 +1128,13 @@ func resume(p_run: RunState, p_node: Dictionary, s: Dictionary) -> void:
 	attack_par_total = float(s.get("attack_par_total", 0.0))
 	awaiting_next = bool(s.get("awaiting_next", false))
 	last_attack = s.get("last_attack", {})
+	bonus = {}
+	var bsrc: Dictionary = s.get("bonus", {})
+	for k in bsrc:
+		bonus[int(k)] = str(bsrc[k])
+	fill_streak = int(s.get("fill_streak", 0))
+	streak_triggers = int(s.get("streak_triggers", 0))
+	streak_forgives = int(s.get("streak_forgives", 0))
 	if attack_mode and enemy.is_empty():
 		_setup_enemy()
 	rng.seed = int(node.get("seed", 1)) + 7
