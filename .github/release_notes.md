@@ -1,5 +1,7 @@
 Test build of **Inkbound**, a nonogram roguelite.
 
+Each fight: a 3-second countdown, then a puzzle. Fill the cells and press **Submit**: damage = (correct - wrong) x speed. Wrong cells are mistakes; past your shield, each costs a heart.
+
 ### Windows
 Download `Inkbound-windows-x64.zip`, unzip it, and run `Inkbound.exe`. Windows SmartScreen may warn because the build is unsigned: choose **More info → Run anyway**.
 

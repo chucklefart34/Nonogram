@@ -1,6 +1,7 @@
 name: Test & Build
 
 on:
+  workflow_call:
   push:
     branches: [main]
     tags: ["v*"]
@@ -100,7 +101,7 @@ jobs:
     name: iOS Xcode project (optional)
     runs-on: macos-latest
     # Only runs when you've added the IOS_TEAM_ID repository secret.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Test & Build' }}
     env:
       IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
       IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}

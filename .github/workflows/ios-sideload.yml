@@ -4,6 +4,7 @@ name: iOS unsigned IPA (sideload)
 # Sideloadly, AltStore or similar using your own Apple ID. Not for App Store.
 
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       runner:

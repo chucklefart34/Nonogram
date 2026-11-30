@@ -1,0 +1,53 @@
+name: Release
+
+# Builds Windows + iOS and publishes them as a GitHub pre-release.
+# Run it from the Actions tab: Release -> Run workflow -> enter a version.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to create, e.g. v0.1.0"
+        required: true
+        default: v0.1.0
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.version }}
+
+jobs:
+  windows:
+    uses: ./.github/workflows/build.yml
+
+  ios:
+    uses: ./.github/workflows/ios-sideload.yml
+
+  publish:
+    needs: [windows, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download builds
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: Inkbound-*
+          merge-multiple: true
+
+      - name: List files
+        run: ls -la dist
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Inkbound ${{ inputs.version }}
+          body_path: .github/release_notes.md
+          prerelease: true
+          files: |
+            dist/Inkbound-windows-x64.zip
+            dist/Inkbound-unsigned.ipa
