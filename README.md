@@ -10,9 +10,11 @@
 
 ## Features
 
-- **Fair, generated puzzles.** Every puzzle is generated from a seed and verified by a line-logic solver: exactly one solution, reachable by pure logic with no guessing. Grids grow from 5×5 to 15×15 (up to 20×20 in Endless).
+- **Attack loop.** Every fight is an enemy with HP. Each attack: a 3-second countdown, a fresh puzzle, fill what you think is right, then Submit. Damage = (correct − wrong) × a speed multiplier. Wrong cells are mistakes; past your shield, each one costs a heart.
+- **Pick your difficulty.** Easy 4×4, Hard 5×5 or Hardest 6×6 for every fight in the run.
+- **Fair, generated puzzles.** Every puzzle is generated from a seed and verified by a line-logic solver: exactly one solution, reachable by pure logic with no guessing.
 - **Roguelite runs.** 4 stages with branching paths: puzzles, elites, events, shops, a campfire, and a boss at the end of each stage.
-- **30 relics** (common → legendary) with real synergies, **17 stacking upgrades**, **5 consumables**.
+- **30 relics** (common → legendary) with real synergies, **40 stacking upgrades**, including streak upgrades that place free cells in their own colour,, **5 consumables**.
 - **8 puzzle modifiers**: Fog, Rush, Fragile, Inverted, Locked Cells, Heavy Ink, Perfect Run and Double Trouble. Each one is designed so the puzzle stays logically solvable.
 - **6 bosses** with their own mechanics: the Collector, Clockmaker, Trickster, Corrupted Grid, Archivist and the Grand Weaver.
 - **5 classes**: Apprentice, Scholar, Gambler, Perfectionist, Speedrunner.
@@ -20,7 +22,8 @@
 - **Streaks and combos**: perfect puzzles build a multiplier that boosts score and, with the right relics, coins.
 - **Adaptive UI**: a touch-first portrait layout on iPhone, and a three-column desktop layout on PC (relics | board | info). The layout switches automatically when the window is resized.
 - **Mouse, touch and keyboard**: tap or long-press, drag-to-paint, pinch zoom, right-click to mark, full keyboard play.
-- **Zero required assets**: all sound effects and the music loop are synthesized at runtime. You can drop in your own audio files to replace them.
+- **Field-journal look.** Watercolour paper, ink linework, sky and sap-green washes, vermilion seal stamps and red dragonflies drifting over the hills. Hand-lettered fonts (Klee One, Kalam).
+- **Zero required audio assets**: wood, brush, kalimba, temple-bell and wind-chime effects and a summer-field music loop are all synthesized at runtime. You can drop in your own audio files to replace them.
 - **Crash-safe local saves** (JSON, versioned, with a backup copy). You can resume mid-puzzle, and the save layer is ready for a cloud backend.
 
 ## Quick start
@@ -72,4 +75,8 @@ This is an open-source project in active development. The Windows export and the
 
 ## License
 
-[MIT](LICENSE). All code, data, and generated audio are original.
+[MIT](LICENSE). All code, data, art and generated audio are original.
+
+Fonts are under the SIL Open Font License 1.1 (see `assets/fonts/`):
+- [Klee One](https://fonts.google.com/specimen/Klee+One) by Fontworks Inc. (subset to Latin + 墨)
+- [Kalam](https://fonts.google.com/specimen/Kalam) by Indian Type Foundry

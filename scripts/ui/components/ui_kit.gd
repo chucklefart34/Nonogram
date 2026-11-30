@@ -74,7 +74,9 @@ static func build_theme() -> Theme:
 	_button_styles(t, "GhostButton", Color(0, 0, 0, 0), Color(PANEL_LINE, 0.0), Color(INK, 0.06), PANEL_LINE)
 	for st in ["normal", "hover", "pressed"]:
 		(t.get_stylebox(st, "GhostButton") as StyleBoxFlat).shadow_size = 0
-	_button_fonts(t, "GhostButton", TEXT_DIM, TEXT, PURPLE)
+	_button_fonts(t, "GhostButton", TEXT_DIM.darkened(0.25), TEXT, PURPLE)
+	t.set_color("font_outline_color", "GhostButton", Color(BG, 0.9))
+	t.set_constant("outline_size", "GhostButton", 8)
 	_button_styles(t, "DangerButton", RED, Color("#6e1f14"), Color("#d45038"), INK)
 	_button_fonts(t, "DangerButton", CREAM, Color.WHITE, Color("#ffe7a8"))
 	_button_styles(t, "ToolButton", PANEL, PANEL_LINE, Color("#f1e7cd"), PURPLE)

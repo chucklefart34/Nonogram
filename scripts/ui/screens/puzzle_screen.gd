@@ -358,7 +358,7 @@ func _update_tool_btn() -> void:
 		return
 	UIKit.clear(tool_btn)
 	tool_btn.text = "     Fill" if board.tool == "fill" else "     Mark X"
-	var ic := GameIcon.make("fill" if board.tool == "fill" else "mark", 30, UIKit.CREAM if board.tool == "fill" else UIKit.TEXT)
+	var ic := GameIcon.make("fill" if board.tool == "fill" else "mark", 30, UIKit.INK if board.tool == "fill" else UIKit.TEXT)
 	ic.position = Vector2(22, (tool_btn.custom_minimum_size.y - 30.0) / 2.0)
 	tool_btn.add_child(ic)
 

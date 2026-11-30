@@ -227,7 +227,6 @@ func _draw() -> void:
 				var h := float((i * 7919 + 13) % 97) / 97.0
 				draw_rect(rr, Color(colors["paper"], 0.06 + h * 0.1))
 				draw_rect(rr.grow(-0.5), Color(col.darkened(0.35), 0.45), false, maxf(1.0, _cs * 0.045))
-				draw_rect(Rect2(rr.position + rr.size * Vector2(0.15, 0.12), rr.size * Vector2(0.4, 0.22)), Color(1, 1, 1, 0.07 + h * 0.05))
 				if is_bonus:
 					# Upgrade-placed cell: bright border + spark so it reads as a gift.
 					draw_rect(rr.grow(-_cs * 0.04), Color(col.lightened(0.45), 0.9), false, maxf(1.5, _cs * 0.06))
