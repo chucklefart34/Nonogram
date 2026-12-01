@@ -46,13 +46,13 @@ const BOARD_THEMES := {
 ## creatures/particles drifting across.
 const SCENERY := {
 	"classic": {"sky": "#bcd6e0", "night": 0.0, "hills": ["#a9c4a0", "#86ad6a", "#63924a"], "critter": "dragonfly", "cloud": 1.0},
-	"midnight": {"sky": "#24345e", "night": 0.82, "hills": ["#3a4a6e", "#2e3c5c", "#222e48"], "critter": "firefly", "cloud": 0.25, "stars": true},
+	"midnight": {"sky": "#24345e", "night": 0.4, "hills": ["#3a4a6e", "#2e3c5c", "#222e48"], "critter": "firefly", "cloud": 0.25, "stars": true},
 	"sakura": {"sky": "#f3c6d3", "night": 0.0, "hills": ["#e2b6c2", "#cf93a6", "#b07088"], "critter": "petal", "cloud": 0.9},
 	"verdant": {"sky": "#bfe0b8", "night": 0.0, "hills": ["#8fbf7a", "#5f9a4f", "#3f7a36"], "critter": "butterfly", "cloud": 0.8},
-	"ember": {"sky": "#e98a4f", "night": 0.55, "hills": ["#7a4b3a", "#5e3a2e", "#432a22"], "critter": "ember", "cloud": 0.35},
+	"ember": {"sky": "#e98a4f", "night": 0.2, "hills": ["#7a4b3a", "#5e3a2e", "#432a22"], "critter": "ember", "cloud": 0.35},
 	"autumn": {"sky": "#f2c98e", "night": 0.0, "hills": ["#d39a5a", "#b8733a", "#8a4f26"], "critter": "leaf", "cloud": 0.85},
 	"frost": {"sky": "#cfe1ee", "night": 0.0, "hills": ["#e6eef5", "#c8d8e6", "#a7bed2"], "critter": "snow", "cloud": 1.0},
-	"aurora": {"sky": "#1a3040", "night": 0.85, "hills": ["#22384a", "#1a2c3c", "#12202c"], "critter": "firefly", "cloud": 0.15, "stars": true, "aurora": true},
+	"aurora": {"sky": "#1a3040", "night": 0.45, "hills": ["#22384a", "#1a2c3c", "#12202c"], "critter": "firefly", "cloud": 0.15, "stars": true, "aurora": true},
 }
 
 var relics := {}
