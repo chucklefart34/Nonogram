@@ -15,11 +15,12 @@ const SCREENS := {
 	"event": "res://scripts/ui/screens/event_screen.gd",
 	"summary": "res://scripts/ui/screens/summary_screen.gd",
 	"unlocks": "res://scripts/ui/screens/unlocks_screen.gd",
+	"stats": "res://scripts/ui/screens/stats_screen.gd",
 }
 
 const DEFAULT_SETTINGS := {
 	"master": 0.9, "music": 0.55, "sfx": 0.8, "sound": true, "haptics": true,
-	"fullscreen": false, "vsync": true, "theme": "classic", "show_timer": true,
+	"fullscreen": false, "vsync": true, "theme": "classic", "style_random": false, "show_timer": true,
 	"seen_tutorial": false,
 }
 
@@ -184,6 +185,8 @@ func new_run(class_id: String, mode: String = "standard", heat: int = 0, difficu
 		seed_value = int(Time.get_unix_time_from_system() * 1000.0) % 2000000000 + randi() % 1000
 	run = RunState.create(class_id, mode, heat, seed_value, profile)
 	run.difficulty = difficulty
+	run.style = pick_run_style()
+	profile.styles_played[run.style] = int(profile.styles_played.get(run.style, 0)) + 1
 	for rid in run.relics:
 		profile.discovered_relics[rid] = true
 	profile.add_stat("runs_started", 1)
@@ -193,6 +196,34 @@ func new_run(class_id: String, mode: String = "standard", heat: int = 0, difficu
 	save_now()
 	AudioManager.set_mood("normal")
 	goto("map")
+
+
+## The style the next run uses: the chosen one, or a random unlocked one.
+func pick_run_style() -> String:
+	var avail := profile.available_styles()
+	var cur := str(settings.get("theme", "classic"))
+	if bool(settings.get("style_random", false)) and avail.size() > 1:
+		var pool := avail.duplicate()
+		pool.erase(cur)
+		cur = str(pool[randi() % pool.size()])
+		settings["theme"] = cur
+	if not avail.has(cur):
+		cur = "classic"
+	return cur
+
+
+## Style currently on screen: the run's own style while a run is active.
+func current_style() -> String:
+	if run != null and not run.style.is_empty():
+		return run.style
+	return str(settings.get("theme", "classic"))
+
+
+func set_style(id: String) -> void:
+	settings["theme"] = id
+	if run != null:
+		run.style = id
+	settings_changed.emit()
 
 
 func daily_seed() -> int:
@@ -433,9 +464,11 @@ func end_run(won: bool, abandoned: bool = false) -> void:
 			profile.max_heat = clampi(maxi(profile.max_heat, run.heat + 1), 0, DB.heat_levels.size())
 	_sync_profile_stats()
 	var new_feats := check_feats(run, won)
+	profile.record_run(run, won, total)
 	profile.max_stat("best_score", run.score)
 	if run.mode == "endless":
 		profile.max_stat("endless_best_stage", run.stage + 1)
+	var new_ach := Achievements.check(profile, run, won)
 	var new_daily_best := false
 	if run.mode == "daily":
 		var key := daily_key()
@@ -448,7 +481,7 @@ func end_run(won: bool, abandoned: bool = false) -> void:
 		"relics": run.relics.duplicate(), "stats": run.stats.duplicate(), "lumens": total,
 		"lumen_lines": lines, "new_daily_best": new_daily_best, "scrap": scrap,
 		"class_xp": xp, "levels_gained": levels_gained, "class_level": profile.class_level(run.class_id),
-		"feats": new_feats,
+		"feats": new_feats, "achievements": new_ach, "difficulty": run.difficulty,
 	}
 	Saves.clear_run()
 	save_profile()
@@ -491,12 +524,22 @@ func _sync_profile_stats() -> void:
 	if run == null:
 		return
 	var synced: Dictionary = run.relic_state.get("_synced", {})
-	for k in ["puzzles_solved", "perfect_puzzles", "bosses_defeated", "cells_filled", "mistakes"]:
+	for k in ["puzzles_solved", "perfect_puzzles", "bosses_defeated", "cells_filled", "mistakes", "damage_dealt",
+			"perfect_attacks", "enemies_defeated", "elites_defeated", "blessings", "streak_triggers", "hearts_lost",
+			"hints_used", "coins_earned"]:
 		var cur := int(run.stats.get(k, 0))
 		var prev := int(synced.get(k, 0))
 		if cur > prev:
 			profile.add_stat(k, cur - prev)
 		synced[k] = cur
+	var att := int(run.stats.get("style_attacks", 0))
+	if att > int(synced.get("style_attacks", 0)):
+		profile.add_stat("attacks", att - int(synced.get("style_attacks", 0)))
+	synced["style_attacks"] = att
+	var gold := int(run.stats.get("style_gold", 0))
+	if gold > int(synced.get("style_gold", 0)):
+		profile.add_stat("gold_cells", gold - int(synced.get("style_gold", 0)))
+	synced["style_gold"] = gold
 	var t := int(run.stats.get("time", 0.0))
 	var prev_t := int(synced.get("time", 0))
 	if t > prev_t:
@@ -519,8 +562,19 @@ func save_and_quit_to_menu() -> void:
 	goto("menu")
 
 
+## Lifetime-only achievement check (after purchases etc.); toasts each one.
+func check_achievements() -> Array:
+	var got := Achievements.check(profile)
+	for id in got:
+		var a := Achievements.get_def(str(id))
+		if main != null and main.current != null and main.current.has_method("toast"):
+			main.current.toast("Achievement: %s  (+%d Lumens)" % [a.get("name", id), int(a.get("lumens", 0))], "gold")
+	return got
+
+
 func buy_unlock(id: String) -> bool:
 	if profile.buy(id):
+		check_achievements()
 		save_profile()
 		return true
 	return false
@@ -528,6 +582,7 @@ func buy_unlock(id: String) -> bool:
 
 func buy_track(id: String) -> bool:
 	if profile.buy_track(id):
+		check_achievements()
 		save_profile()
 		return true
 	return false

@@ -10,6 +10,8 @@ var _heat_desc: Label
 var _difficulty := ""
 var _diff_buttons := {}
 var _diff_desc: Label
+var _style_buttons := {}
+var _style_desc: Label
 
 
 func build() -> void:
@@ -49,6 +51,7 @@ func build() -> void:
 		_cards[id] = card
 	v.add_child(UIKit.scroll(grid))
 	v.add_child(_difficulty_panel())
+	v.add_child(_style_panel())
 
 	if Game.profile.heat_available() and mode != "daily":
 		var hp := UIKit.panel(UIKit.PANEL, 20, 16)
@@ -98,6 +101,80 @@ func _difficulty_panel() -> Control:
 	dv.add_child(_diff_desc)
 	_set_difficulty(_difficulty)
 	return p
+
+
+func _style_panel() -> Control:
+	var p := UIKit.panel(UIKit.PANEL, 20, 12)
+	var sv := UIKit.vbox(8)
+	p.add_child(sv)
+	var head := UIKit.hbox(8)
+	var t := UIKit.label("Style", UIKit.FS_BODY, UIKit.GOLD)
+	UIKit.expand(t)
+	head.add_child(t)
+	_style_desc = UIKit.label("", UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	head.add_child(_style_desc)
+	sv.add_child(head)
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = 104
+	var row := UIKit.hbox(8)
+	scroll.add_child(row)
+	_style_buttons.clear()
+	var ids: Array = ["random"]
+	ids.append_array(DB.STYLE_ORDER)
+	for id in ids:
+		var sid := str(id)
+		var locked := sid != "random" and not Game.profile.theme_available(sid)
+		var b := UIKit.button("", _pick_style.bind(sid), "Button", 92)
+		b.custom_minimum_size = Vector2(112, 92)
+		b.tooltip_text = _style_name(sid) if not locked else _style_lock_text(sid)
+		var sw := StyleSwatch.make(sid, locked)
+		b.add_child(sw)
+		sw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		row.add_child(b)
+		_style_buttons[sid] = b
+	sv.add_child(scroll)
+	_refresh_styles()
+	return p
+
+
+func _style_name(id: String) -> String:
+	if id == "random":
+		return "Surprise me"
+	return str(DB.BOARD_THEMES.get(id, {}).get("name", id))
+
+
+func _style_lock_text(id: String) -> String:
+	var src := Achievements.style_source(id)
+	if not src.is_empty():
+		return "%s: earn the \"%s\" achievement (%s)" % [_style_name(id), src.get("name", ""), src.get("desc", "")]
+	for uid in DB.unlock_order:
+		var u: Dictionary = DB.unlock(uid)
+		if str(u.get("theme", "")) == id:
+			return "%s: unlock in Collection (%d Lumens)" % [_style_name(id), int(u.get("cost", 0))]
+	return "%s: locked" % _style_name(id)
+
+
+func _pick_style(id: String) -> void:
+	if id == "random":
+		Game.settings["style_random"] = not bool(Game.settings.get("style_random", false))
+	elif not Game.profile.theme_available(id):
+		toast(_style_lock_text(id))
+		return
+	else:
+		Game.settings["style_random"] = false
+		Game.set_style(id)
+	_refresh_styles()
+
+
+func _refresh_styles() -> void:
+	var rnd := bool(Game.settings.get("style_random", false))
+	for k in _style_buttons:
+		var b: Button = _style_buttons[k]
+		var on: bool = (k == "random" and rnd) or (k == Game.current_style() and not rnd)
+		b.theme_type_variation = &"GoldButton" if on else &"Button"
+	if _style_desc != null:
+		_style_desc.text = "A random unlocked style each run" if rnd else _style_name(Game.current_style())
 
 
 func _set_difficulty(id: String) -> void:

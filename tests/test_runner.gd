@@ -56,6 +56,9 @@ func _ready() -> void:
 		"test_class_levels_and_feats",
 		"test_deliberate_and_new_classes",
 		"test_run_length",
+		"test_achievements",
+		"test_run_history_and_stats",
+		"test_styles",
 	]
 	for t in tests:
 		_current = t
@@ -1411,3 +1414,114 @@ func test_run_length() -> void:
 	var e := _run_with("easy")
 	e.stage = e.stage_count() - 1
 	check(RunGenerator.pick_boss(e) == "grand_weaver", "the last stage always has the final boss")
+
+
+func test_achievements() -> void:
+	var ids := {}
+	for a in Achievements.all():
+		var id := str(a.get("id", ""))
+		check(not ids.has(id), "unique achievement id %s" % id)
+		ids[id] = true
+		check(Pictogram.KEYS.has(str(a.get("icon", ""))), "%s has a valid icon" % id)
+		check(DB.achievement_tiers.has(str(a.get("tier", ""))), "%s has a valid tier" % id)
+		if a.has("style"):
+			check(DB.BOARD_THEMES.has(str(a["style"])) and DB.SCENERY.has(str(a["style"])), "%s rewards a real style" % id)
+	check(Achievements.all().size() >= 50, "plenty of achievements (%d)" % Achievements.all().size())
+	var p := MetaProfile.new()
+	check(Achievements.check(p).is_empty(), "nothing earned on a fresh profile")
+	p.stats["runs_started"] = 1
+	p.stats["runs_won"] = 1
+	var got := Achievements.check(p)
+	check(got.has("first_steps") and got.has("first_ink"), "lifetime achievements (%s)" % str(got))
+	check(p.lumens == 35, "achievements pay Lumens (%d)" % p.lumens)
+	check(Achievements.check(p).is_empty(), "achievements only pay once")
+	# Run-based rules.
+	var run := _run_with("hardest")
+	run.stats["best_hit"] = 70
+	run.stats["hearts_lost"] = 0
+	run.stats["time"] = 1000.0
+	run.stats["fastest_perfect_ms"] = 2400
+	run.stats["max_set"] = 4
+	run.stats["hints_used"] = 0
+	got = Achievements.check(p, run, true)
+	for want in ["win_hardest", "hit_25", "hit_60", "untouched", "untouched_hardest", "quick_hardest", "lightning", "set_4", "no_hints"]:
+		check(got.has(want), "earned %s (%s)" % [want, str(got)])
+	check(not got.has("hit_150") and not got.has("set_6"), "unmet run achievements stay locked")
+	check(p.theme_available("frost") and p.theme_available("aurora"), "achievement styles unlock")
+	check(not p.theme_available("autumn"), "other achievement styles stay locked")
+	var lost := _run_with("hard")
+	lost.stats["hearts_lost"] = 0
+	check(not Achievements.check(MetaProfile.new(), lost, false).has("untouched"), "losing doesn't count as untouched")
+	# Progress for lifetime goals.
+	var q := MetaProfile.new()
+	q.stats["enemies_defeated"] = 10
+	var pr := Achievements.progress(q, Achievements.get_def("slayer_25"))
+	check(pr == Vector2i(10, 25), "progress %s" % str(pr))
+	check(Achievements.progress(q, Achievements.get_def("versatile_all")).y == DB.class_order.size(), "'every character' targets all classes")
+	var rt := MetaProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(rt.achievements.size() == p.achievements.size(), "achievements saved")
+
+
+func test_run_history_and_stats() -> void:
+	var p := MetaProfile.new()
+	var run := RunState.create("scholar", "standard", 0, 11, p)
+	run.difficulty = "easy"
+	run.style = "sakura"
+	run.score = 1234
+	run.stats["time"] = 250.0
+	run.stats["damage_dealt"] = 300
+	run.stats["best_hit"] = 33
+	run.stats["style_attacks"] = 20
+	p.record_run(run, true, 77)
+	p.record_run(run, false, 10)
+	check(p.history.size() == 2 and not bool(p.history[0]["won"]) and bool(p.history[1]["won"]), "history newest first")
+	check(str(p.history[1]["style"]) == "sakura" and int(p.history[1]["lumens"]) == 77, "history details")
+	var cs: Dictionary = p.class_stats["scholar"]
+	check(int(cs["runs"]) == 2 and int(cs["wins"]) == 1 and int(cs["damage"]) == 600 and int(cs["best_hit"]) == 33, "class stats %s" % str(cs))
+	var ds: Dictionary = p.diff_stats["easy"]
+	check(int(ds["runs"]) == 2 and int(ds["wins"]) == 1 and int(ds["fastest_win"]) == 250, "difficulty stats %s" % str(ds))
+	check(int(p.stats["win_streak"]) == 0 and int(p.stats["best_win_streak"]) == 1 and int(p.stats["runs_lost"]) == 1, "win streaks")
+	for i in MetaProfile.HISTORY_MAX + 5:
+		p.record_run(run, true, 1)
+	check(p.history.size() == MetaProfile.HISTORY_MAX, "history is capped")
+	check(int(p.stats["best_win_streak"]) == MetaProfile.HISTORY_MAX + 5, "long win streak")
+	var rt := MetaProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(rt.history.size() == p.history.size() and int(rt.class_stats["scholar"]["runs"]) == int(p.class_stats["scholar"]["runs"]), "stats saved")
+	# Attacks record damage, kills and best hit.
+	var arun := _new_run()
+	var s := _quiet_session()
+	s.start(arun, _node(7, 7))
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1:
+			s.act(i, "fill")
+	s.attack_elapsed = 4.0
+	var res := s.submit()
+	check(int(arun.stats.get("damage_dealt", 0)) == maxi(0, int(res["damage"])), "damage tracked")
+	check(int(arun.stats.get("best_hit", 0)) == int(res["damage"]), "best hit tracked")
+	check(bool(res["perfect"]) and int(arun.stats.get("fastest_perfect_ms", 0)) == 4000, "fastest perfect tracked (%s)" % str(arun.stats.get("fastest_perfect_ms", 0)))
+
+
+func test_styles() -> void:
+	for id in DB.STYLE_ORDER:
+		check(DB.BOARD_THEMES.has(id), "%s has board colours" % id)
+		var sc := DB.scenery(str(id))
+		check(sc.has("sky") and (sc["hills"] as Array).size() == 3, "%s has scenery" % id)
+	var saved: Dictionary = Game.settings.duplicate()
+	var p := MetaProfile.new()
+	var real := Game.profile
+	Game.profile = p
+	Game.settings["style_random"] = false
+	Game.settings["theme"] = "midnight"
+	check(Game.pick_run_style() == "classic", "locked style falls back to classic")
+	p.unlocked["theme_midnight"] = true
+	p.unlocked["theme_sakura"] = true
+	check(Game.pick_run_style() == "midnight", "chosen style is used")
+	Game.settings["style_random"] = true
+	var seen := {}
+	for i in 20:
+		var st := Game.pick_run_style()
+		check(p.available_styles().has(st), "random style is unlocked (%s)" % st)
+		seen[st] = true
+	check(seen.size() >= 2, "surprise me varies the style")
+	Game.profile = real
+	Game.settings = saved

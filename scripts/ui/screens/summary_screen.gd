@@ -77,6 +77,18 @@ func build() -> void:
 		UIKit.expand(xl)
 		xrow.add_child(xl)
 		lv.add_child(xrow)
+	for aid in s.get("achievements", []):
+		var ad := Achievements.get_def(str(aid))
+		var arow := UIKit.hbox(10)
+		arow.add_child(RelicIcon.for_icon(str(ad.get("icon", "star")), Achievements.tier_color(str(ad.get("tier", "bronze"))), 40))
+		var at := "Achievement: %s  (+%d Lumens)" % [ad.get("name", aid), int(ad.get("lumens", 0))]
+		if ad.has("style"):
+			at += "\nNew style unlocked: %s" % str(DB.BOARD_THEMES.get(str(ad["style"]), {}).get("name", ad["style"]))
+		var al := UIKit.label(at, UIKit.FS_SMALL + 2, Achievements.tier_color(str(ad.get("tier", "bronze"))).darkened(0.2), HORIZONTAL_ALIGNMENT_LEFT, true)
+		al.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		UIKit.expand(al)
+		arow.add_child(al)
+		lv.add_child(arow)
 	for fid in s.get("feats", []):
 		var fd := DB.feat(str(fid))
 		lv.add_child(UIKit.label("Feat: %s! A new Masterwork can now appear." % fd.get("name", fid), UIKit.FS_SMALL + 2, DB.rarity_color("masterwork").darkened(0.2), HORIZONTAL_ALIGNMENT_LEFT, true))

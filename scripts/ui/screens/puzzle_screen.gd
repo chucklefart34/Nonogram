@@ -373,8 +373,8 @@ func _update_tool_btn() -> void:
 	var mlabel := session.mode.mark_label() if session.mode != null else "Mark X"
 	tool_btn.text = "     Fill" if board.tool == "fill" else "     " + mlabel
 	var ic := GameIcon.make("fill" if board.tool == "fill" else "mark", 30, UIKit.INK if board.tool == "fill" else UIKit.TEXT)
-	ic.position = Vector2(22, (tool_btn.custom_minimum_size.y - 30.0) / 2.0)
 	tool_btn.add_child(ic)
+	ic.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 22)
 
 
 # --- Actions -------------------------------------------------------------------

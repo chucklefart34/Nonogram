@@ -40,28 +40,24 @@ static func settings() -> Overlay:
 	b.add_child(_section("Gameplay"))
 	b.add_child(_toggle("Show timer", "show_timer"))
 
-	var themes := []
-	for id in DB.BOARD_THEMES:
-		if Game.profile.theme_available(str(id)):
-			themes.append(str(id))
+	var themes: Array = Game.profile.available_styles()
 	var theme_row := UIKit.hbox(12)
-	var tl := UIKit.label("Puzzle theme", UIKit.FS_BODY)
+	var tl := UIKit.label("Style", UIKit.FS_BODY)
 	UIKit.expand(tl)
 	theme_row.add_child(tl)
 	var tb := UIKit.button("", Callable(), "Button", 72)
 	tb.custom_minimum_size.x = 280
 	var set_label := func() -> void:
-		tb.text = str(DB.BOARD_THEMES.get(str(s.get("theme", "classic")), {}).get("name", "Classic"))
+		tb.text = str(DB.BOARD_THEMES.get(Game.current_style(), {}).get("name", "Classic"))
 	set_label.call()
 	tb.pressed.connect(func() -> void:
-		var idx := themes.find(str(s.get("theme", "classic")))
-		s["theme"] = themes[(idx + 1) % themes.size()]
+		var idx := themes.find(Game.current_style())
+		Game.set_style(str(themes[(idx + 1) % themes.size()]))
 		set_label.call()
 		Game.apply_settings())
 	theme_row.add_child(tb)
 	b.add_child(theme_row)
-	if themes.size() <= 1:
-		b.add_child(UIKit.label("Unlock more themes in Collection & Unlocks.", UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, true))
+	b.add_child(UIKit.label("Styles change the board and the scenery. Pick one (or Surprise me) before each run; more unlock in Collection and from achievements.", UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	b.add_child(_section("Data"))
 	if Game.is_desktop():

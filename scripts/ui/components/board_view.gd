@@ -62,8 +62,14 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_font = get_theme_default_font()
-	colors = DB.board_theme(str(Game.settings.get("theme", "classic")))
+	colors = DB.board_theme(Game.current_style())
 	resized.connect(queue_redraw)
+	Game.settings_changed.connect(_on_style_changed)
+
+
+func _on_style_changed() -> void:
+	colors = DB.board_theme(Game.current_style())
+	queue_redraw()
 
 
 func set_session(s: PuzzleSession) -> void:

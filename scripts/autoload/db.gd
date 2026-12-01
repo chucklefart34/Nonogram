@@ -31,6 +31,28 @@ const BOARD_THEMES := {
 	"ember": {"name": "Ember", "paper": "#2a2422", "paper_alt": "#312a27", "line": "#4a3f3a", "bold": "#7a6555",
 		"fill": "#f0a83a", "fill_hi": "#ffd98a", "mark": "#7d6a5f", "clue_bg": "#211c1a", "clue_text": "#f6e2c4",
 		"clue_done": "#5a4d45", "highlight": "#5a3d22", "error": "#ff5a4a", "frame": "#f0a83a"},
+	"autumn": {"name": "Autumn Lane", "paper": "#f8efdc", "paper_alt": "#f1e2c4", "line": "#dcc39a", "bold": "#8a5a2b",
+		"fill": "#7a3318", "fill_hi": "#c0602a", "mark": "#a8896a", "clue_bg": "#efdcb8", "clue_text": "#3d2412",
+		"clue_done": "#c7ad8a", "highlight": "#f3d3a0", "error": "#b8322a", "frame": "#b8642a"},
+	"frost": {"name": "First Frost", "paper": "#f4f8fb", "paper_alt": "#e8f0f6", "line": "#c5d5e3", "bold": "#6a85a0",
+		"fill": "#21476b", "fill_hi": "#4f86b8", "mark": "#9aaabb", "clue_bg": "#e2ecf4", "clue_text": "#1b2c3d",
+		"clue_done": "#b3c2d0", "highlight": "#d4e6f6", "error": "#c2412d", "frame": "#6f9cc4"},
+	"aurora": {"name": "Aurora", "paper": "#18202b", "paper_alt": "#1d2733", "line": "#2d3b4b", "bold": "#4f7a7a",
+		"fill": "#6fe0b0", "fill_hi": "#c4ffe4", "mark": "#566b7a", "clue_bg": "#121922", "clue_text": "#d8fff0",
+		"clue_done": "#3d5058", "highlight": "#2a4f4a", "error": "#ff6b8a", "frame": "#8a6fe0"},
+}
+
+## Background scenery for each style: sky wash, hill colours and the little
+## creatures/particles drifting across.
+const SCENERY := {
+	"classic": {"sky": "#bcd6e0", "night": 0.0, "hills": ["#a9c4a0", "#86ad6a", "#63924a"], "critter": "dragonfly", "cloud": 1.0},
+	"midnight": {"sky": "#24345e", "night": 0.82, "hills": ["#3a4a6e", "#2e3c5c", "#222e48"], "critter": "firefly", "cloud": 0.25, "stars": true},
+	"sakura": {"sky": "#f3c6d3", "night": 0.0, "hills": ["#e2b6c2", "#cf93a6", "#b07088"], "critter": "petal", "cloud": 0.9},
+	"verdant": {"sky": "#bfe0b8", "night": 0.0, "hills": ["#8fbf7a", "#5f9a4f", "#3f7a36"], "critter": "butterfly", "cloud": 0.8},
+	"ember": {"sky": "#e98a4f", "night": 0.55, "hills": ["#7a4b3a", "#5e3a2e", "#432a22"], "critter": "ember", "cloud": 0.35},
+	"autumn": {"sky": "#f2c98e", "night": 0.0, "hills": ["#d39a5a", "#b8733a", "#8a4f26"], "critter": "leaf", "cloud": 0.85},
+	"frost": {"sky": "#cfe1ee", "night": 0.0, "hills": ["#e6eef5", "#c8d8e6", "#a7bed2"], "critter": "snow", "cloud": 1.0},
+	"aurora": {"sky": "#1a3040", "night": 0.85, "hills": ["#22384a", "#1a2c3c", "#12202c"], "critter": "firefly", "cloud": 0.15, "stars": true, "aurora": true},
 }
 
 var relics := {}
@@ -57,6 +79,8 @@ var blessings := {}
 var modes := {}
 var synergies := {}
 var feats: Array = []
+var achievements: Array = []
+var achievement_tiers := {}
 var class_levels := {}
 
 
@@ -87,6 +111,9 @@ func reload() -> void:
 	var fd := _load("res://data/feats.json")
 	feats = fd.get("feats", [])
 	class_levels = fd.get("class_levels", {})
+	var ad := _load("res://data/achievements.json")
+	achievements = ad.get("achievements", [])
+	achievement_tiers = ad.get("tiers", {})
 
 
 func _index(list: Array, into: Dictionary, order: Array) -> void:
@@ -211,6 +238,13 @@ func event_def(id: String) -> Dictionary:
 
 func unlock(id: String) -> Dictionary:
 	return unlocks.get(id, {})
+
+
+const STYLE_ORDER := ["classic", "verdant", "sakura", "autumn", "frost", "midnight", "ember", "aurora"]
+
+
+func scenery(id: String) -> Dictionary:
+	return SCENERY.get(id, SCENERY["classic"])
 
 
 func board_theme(id: String) -> Dictionary:

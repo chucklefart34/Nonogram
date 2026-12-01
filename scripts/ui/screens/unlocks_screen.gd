@@ -13,7 +13,7 @@ func build() -> void:
 	head.add_child(_lumens)
 	v.add_child(head)
 	var tabs := UIKit.hbox(10)
-	for t in [["unlocks", "Unlocks"], ["classes", "Classes"], ["feats", "Feats"], ["relics", "Relics"], ["stats", "Statistics"]]:
+	for t in [["unlocks", "Unlocks"], ["classes", "Classes"], ["feats", "Feats"], ["relics", "Relics"], ["stats", "Stats"]]:
 		var b := UIKit.button(str(t[1]), _set_tab.bind(str(t[0])), "PrimaryButton" if _tab == t[0] else "Button", 76)
 		UIKit.expand(b)
 		tabs.add_child(b)
@@ -34,6 +34,9 @@ func build() -> void:
 
 
 func _set_tab(t: String) -> void:
+	if t == "stats":
+		Game.goto("stats")
+		return
 	_tab = t
 	rebuild()
 

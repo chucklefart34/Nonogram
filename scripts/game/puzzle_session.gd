@@ -906,6 +906,19 @@ func _roll_special() -> void:
 ## Records how the player is playing (feeds style-matched offers and feats).
 func _track_style(res: Dictionary, par: float) -> void:
 	run.add_stat("style_attacks", 1)
+	var dmg := int(res["damage"])
+	run.add_stat("damage_dealt", maxi(0, dmg))
+	run.stats["best_hit"] = maxi(int(run.stats.get("best_hit", 0)), dmg)
+	run.add_stat("cells_correct", int(res["correct"]))
+	if bool(res["killed"]):
+		run.add_stat("enemies_defeated", 1)
+		if node_type() == "elite" or node_type() == "challenge":
+			run.add_stat("elites_defeated", 1)
+	if bool(res["perfect"]):
+		var ms := int(float(res["time"]) * 1000.0)
+		var prev := int(run.stats.get("fastest_perfect_ms", 0))
+		if prev <= 0 or ms < prev:
+			run.stats["fastest_perfect_ms"] = ms
 	run.stats["style_speed_sum"] = float(run.stats.get("style_speed_sum", 0.0)) + float(res["speed"])
 	if float(res["time"]) > par:
 		run.add_stat("style_slow", 1)

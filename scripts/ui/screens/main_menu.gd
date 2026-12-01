@@ -88,6 +88,8 @@ func _menu() -> VBoxContainer:
 	var how := UIKit.button("How to Play", func() -> void: Dialogs.how_to_play(), "Button")
 	UIKit.expand(how)
 	row.add_child(how)
+	v.add_child(UIKit.button("Stats & Achievements  (%d/%d)" % [Achievements.count_done(p), Achievements.all().size()],
+		func() -> void: Game.goto("stats"), "Button"))
 	v.add_child(row)
 	var row2 := UIKit.hbox(12)
 	var st := UIKit.button("Settings", func() -> void: Dialogs.settings(), "GhostButton")

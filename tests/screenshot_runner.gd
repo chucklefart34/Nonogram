@@ -98,6 +98,7 @@ func _run() -> void:
 	await _wait(0.6)
 	await _shot("12_desktop_resumed")
 	await _mode_shots()
+	await _stats_shots()
 	print("SCREENSHOTS DONE")
 	get_tree().quit(0)
 
@@ -151,3 +152,56 @@ func _mode_shots() -> void:
 			await _wait(0.5)
 			await _shot("14_workshop")
 			Game.main.clear_overlays()
+
+
+## Fake a lived-in profile, then capture the style picker and stats screens.
+func _stats_shots() -> void:
+	if Game.run != null:
+		Game.save_and_quit_to_menu()
+	DisplayServer.window_set_size(Vector2i(590, 1278))
+	await _wait(0.8)
+	var p: MetaProfile = Game.profile
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var classes := ["apprentice", "purist", "scholar", "sapper", "calligrapher", "survivor"]
+	var diffs := ["easy", "hard", "hardest"]
+	var sets := ["swift", "deliberate", "precise", "picture", "fortune"]
+	for i in 18:
+		var r := RunState.create(str(classes[i % classes.size()]), "standard", 0, 100 + i, p)
+		r.difficulty = str(diffs[i % 3])
+		r.score = rng.randi_range(800, 9000)
+		r.stats["time"] = rng.randf_range(200.0, 1500.0)
+		r.stats["damage_dealt"] = rng.randi_range(200, 1400)
+		r.stats["best_hit"] = rng.randi_range(12, 70)
+		r.stats["style_attacks"] = rng.randi_range(12, 40)
+		r.stats["perfect_attacks"] = rng.randi_range(3, 15)
+		r.stats["hearts_lost"] = rng.randi_range(0, 4)
+		r.stats["style_" + str(sets[i % sets.size()])] = 5
+		r.add_upgrade("blitz" if i % 2 == 0 else "deep_focus")
+		var won := rng.randf() < 0.6
+		if won:
+			p.wins_by_class[r.class_id] = int(p.wins_by_class.get(r.class_id, 0)) + 1
+		p.record_run(r, won, rng.randi_range(40, 220))
+		p.class_xp[r.class_id] = int(p.class_xp.get(r.class_id, 0)) + 120
+		p.styles_played[str(DB.STYLE_ORDER[i % 4])] = int(p.styles_played.get(str(DB.STYLE_ORDER[i % 4]), 0)) + 1
+	var fake := {"runs_started": 18, "runs_won": 11, "total_time": 14000, "enemies_defeated": 140, "damage_dealt": 14200,
+		"perfect_attacks": 160, "cells_filled": 5200, "mistakes": 210, "bosses_defeated": 9, "attacks": 480,
+		"puzzles_solved": 120, "blessings": 40, "gold_cells": 55, "best_streak": 9, "fastest_perfect_ms": 2900}
+	for k in fake:
+		p.stats[k] = int(fake[k])
+	p.unlocked["theme_midnight"] = true
+	Achievements.check(p)
+	p.achievements["win_hard"] = int(Time.get_unix_time_from_system())
+	Game.set_style("autumn")
+	Game.goto("class_select")
+	await _wait(1.4)
+	await _shot("15_class_select_style")
+	for t in ["overview", "characters", "records", "history", "achievements"]:
+		Game.goto("stats", {"tab": t})
+		await _wait(0.7)
+		await _shot("16_stats_%s" % t)
+	Game.set_style("midnight")
+	Game.goto("menu")
+	await _wait(1.4)
+	await _shot("17_menu_midnight")
+	Game.set_style("classic")

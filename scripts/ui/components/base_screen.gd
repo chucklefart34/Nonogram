@@ -99,10 +99,12 @@ func header(title_text: String, back_cb: Callable = Callable()) -> HBoxContainer
 	if back_cb.is_valid():
 		var b := UIKit.button("", back_cb, "GhostButton", 72)
 		b.custom_minimum_size.x = 72
-		var ic := GameIcon.make("back", 34, UIKit.TEXT)
-		ic.set_anchors_preset(Control.PRESET_CENTER)
-		ic.position = Vector2(19, 19)
-		b.add_child(ic)
+		# Centre the arrow with a container so it follows the button's real size.
+		var cc := CenterContainer.new()
+		cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		cc.add_child(GameIcon.make("back", 34, UIKit.TEXT))
+		b.add_child(cc)
 		b.tooltip_text = "Back (Esc)"
 		h.add_child(b)
 	var t := UIKit.label(title_text, UIKit.FS_TITLE, UIKit.GOLD)
