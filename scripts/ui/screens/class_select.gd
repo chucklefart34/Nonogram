@@ -34,7 +34,7 @@ func build() -> void:
 			footer = "Locked: unlock in Collection (%d Lumens)" % int(u.get("cost", 0))
 		else:
 			var mast := Game.profile.class_mastery(id)
-			var bits := []
+			var bits := [StyleUI.class_level_text(id)]
 			if mast.x > 0:
 				bits.append("Mastery %d/%d" % [mast.x, mast.y])
 			if int(Game.profile.wins_by_class.get(id, 0)) > 0:

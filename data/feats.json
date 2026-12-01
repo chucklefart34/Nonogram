@@ -1,0 +1,101 @@
+{
+  "_doc": "Feats unlock Masterwork upgrades (upgrades.json 'feat').",
+  "feats": [
+    {
+      "id": "first_victory",
+      "name": "First Victory",
+      "desc": "Win a run.",
+      "type": "win"
+    },
+    {
+      "id": "win_hard",
+      "name": "Seasoned Scribe",
+      "desc": "Win a run on Hard.",
+      "type": "win_difficulty",
+      "value": "hard"
+    },
+    {
+      "id": "win_hardest",
+      "name": "Master Scribe",
+      "desc": "Win a run on Hardest.",
+      "type": "win_difficulty",
+      "value": "hardest"
+    },
+    {
+      "id": "versatile",
+      "name": "Versatile",
+      "desc": "Win runs with 3 different characters.",
+      "type": "class_wins",
+      "value": 3
+    },
+    {
+      "id": "speed_demon",
+      "name": "Speed Demon",
+      "desc": "Land 12 attacks at your maximum speed in one run.",
+      "type": "run_stat",
+      "stat": "max_speed_attacks",
+      "value": 12
+    },
+    {
+      "id": "deep_thinker",
+      "name": "Deep Thinker",
+      "desc": "Make 10 perfect attacks that took longer than par in one run.",
+      "type": "run_stat",
+      "stat": "patient_perfects",
+      "value": 10
+    },
+    {
+      "id": "flawless",
+      "name": "Flawless",
+      "desc": "Make 15 perfect attacks in one run.",
+      "type": "run_stat",
+      "stat": "perfect_attacks",
+      "value": 15
+    },
+    {
+      "id": "streak_master",
+      "name": "Streak Master",
+      "desc": "Trigger 25 streak upgrades in one run.",
+      "type": "run_stat",
+      "stat": "streak_triggers",
+      "value": 25
+    },
+    {
+      "id": "collector",
+      "name": "Collector",
+      "desc": "Claim 12 blessings in one run.",
+      "type": "run_stat",
+      "stat": "blessings",
+      "value": 12
+    },
+    {
+      "id": "tycoon",
+      "name": "Tycoon",
+      "desc": "Hold 150 coins at once.",
+      "type": "run_stat",
+      "stat": "max_coins",
+      "value": 150
+    },
+    {
+      "id": "untouchable",
+      "name": "Untouchable",
+      "desc": "Win a run without losing a heart.",
+      "type": "no_damage_win"
+    },
+    {
+      "id": "set_master",
+      "name": "Set Master",
+      "desc": "Complete a 6-piece style set.",
+      "type": "run_stat",
+      "stat": "max_set",
+      "value": 6
+    }
+  ],
+  "class_levels": {
+    "max": 10,
+    "base_xp": 80,
+    "growth": 1.4,
+    "damage_per_level": 0.03,
+    "signature_level": 3
+  }
+}

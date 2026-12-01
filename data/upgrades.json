@@ -11,7 +11,10 @@
         "max_hearts": 1
       },
       "icon": "heart",
-      "tint": "#c2412d"
+      "tint": "#c2412d",
+      "tags": [
+        "guardian"
+      ]
     },
     {
       "id": "mend",
@@ -26,7 +29,10 @@
         }
       ],
       "icon": "teacup",
-      "tint": "#4c8a37"
+      "tint": "#4c8a37",
+      "tags": [
+        "guardian"
+      ]
     },
     {
       "id": "steady_hand",
@@ -38,7 +44,10 @@
         "mistake_tolerance": 1
       },
       "icon": "shield",
-      "tint": "#2f5d8a"
+      "tint": "#2f5d8a",
+      "tags": [
+        "guardian"
+      ]
     },
     {
       "id": "coin_pouch",
@@ -53,7 +62,10 @@
         }
       ],
       "icon": "pouch",
-      "tint": "#a8743f"
+      "tint": "#a8743f",
+      "tags": [
+        "fortune"
+      ]
     },
     {
       "id": "prospector",
@@ -65,7 +77,10 @@
         "coin_mult": 0.15
       },
       "icon": "coin",
-      "tint": "#e3a92b"
+      "tint": "#e3a92b",
+      "tags": [
+        "fortune"
+      ]
     },
     {
       "id": "study",
@@ -80,7 +95,10 @@
         }
       ],
       "icon": "book",
-      "tint": "#2f6fb0"
+      "tint": "#2f6fb0",
+      "tags": [
+        "deliberate"
+      ]
     },
     {
       "id": "scholarship",
@@ -92,7 +110,10 @@
         "hints_per_stage": 1
       },
       "icon": "scroll",
-      "tint": "#a8701a"
+      "tint": "#a8701a",
+      "tags": [
+        "deliberate"
+      ]
     },
     {
       "id": "focus",
@@ -104,7 +125,10 @@
         "score_mult": 0.3
       },
       "icon": "target",
-      "tint": "#c2412d"
+      "tint": "#c2412d",
+      "tags": [
+        "precise"
+      ]
     },
     {
       "id": "sharp_ink",
@@ -116,7 +140,10 @@
         "cell_score_mult": 1
       },
       "icon": "brush",
-      "tint": "#4f74a3"
+      "tint": "#4f74a3",
+      "tags": [
+        "precise"
+      ]
     },
     {
       "id": "keen_eye",
@@ -128,7 +155,10 @@
         "puzzle_start_reveal": 1
       },
       "icon": "eye",
-      "tint": "#3f7fb8"
+      "tint": "#3f7fb8",
+      "tags": [
+        "picture"
+      ]
     },
     {
       "id": "swiftness",
@@ -140,7 +170,10 @@
         "speed_bonus_mult": 1
       },
       "icon": "bolt",
-      "tint": "#e3a92b"
+      "tint": "#e3a92b",
+      "tags": [
+        "swift"
+      ]
     },
     {
       "id": "perfectionism",
@@ -152,7 +185,10 @@
         "perfect_bonus_mult": 0.5
       },
       "icon": "star",
-      "tint": "#e3a92b"
+      "tint": "#e3a92b",
+      "tags": [
+        "precise"
+      ]
     },
     {
       "id": "bargain",
@@ -164,7 +200,10 @@
         "shop_discount": 0.1
       },
       "icon": "seal",
-      "tint": "#c2412d"
+      "tint": "#c2412d",
+      "tags": [
+        "fortune"
+      ]
     },
     {
       "id": "momentum",
@@ -176,7 +215,10 @@
         "streak_mult": 0.5
       },
       "icon": "arrows",
-      "tint": "#d9822b"
+      "tint": "#d9822b",
+      "tags": [
+        "swift"
+      ]
     },
     {
       "id": "satchel",
@@ -188,7 +230,10 @@
         "consumable_slots": 1
       },
       "icon": "pouch",
-      "tint": "#4c8a37"
+      "tint": "#4c8a37",
+      "tags": [
+        "fortune"
+      ]
     },
     {
       "id": "second_wind",
@@ -206,7 +251,10 @@
         }
       ],
       "icon": "cloud",
-      "tint": "#3f7fb8"
+      "tint": "#3f7fb8",
+      "tags": [
+        "guardian"
+      ]
     },
     {
       "id": "clear_sight",
@@ -219,7 +267,10 @@
         "timer_mult": 0.2
       },
       "icon": "glasses",
-      "tint": "#3f7fb8"
+      "tint": "#3f7fb8",
+      "tags": [
+        "picture"
+      ]
     },
     {
       "id": "ink_momentum",
@@ -234,7 +285,10 @@
           "cells": 1
         }
       },
-      "icon": "drop"
+      "icon": "drop",
+      "tags": [
+        "streak"
+      ]
     },
     {
       "id": "hot_streak",
@@ -249,7 +303,10 @@
           "cells": 1
         }
       },
-      "icon": "flame"
+      "icon": "flame",
+      "tags": [
+        "streak"
+      ]
     },
     {
       "id": "avalanche",
@@ -264,7 +321,10 @@
           "cells": 3
         }
       },
-      "icon": "mountain"
+      "icon": "mountain",
+      "tags": [
+        "streak"
+      ]
     },
     {
       "id": "chain_ink",
@@ -276,7 +336,10 @@
       "stats": {
         "streak_chain": 1
       },
-      "icon": "chain"
+      "icon": "chain",
+      "tags": [
+        "streak"
+      ]
     },
     {
       "id": "quick_study",
@@ -288,7 +351,10 @@
       "stats": {
         "streak_reduce": 1
       },
-      "icon": "book"
+      "icon": "book",
+      "tags": [
+        "streak"
+      ]
     },
     {
       "id": "sure_footing",
@@ -300,7 +366,10 @@
       "stats": {
         "streak_forgive": 1
       },
-      "icon": "fan"
+      "icon": "fan",
+      "tags": [
+        "streak"
+      ]
     },
     {
       "id": "head_start",
@@ -312,7 +381,10 @@
       "board": {
         "start_reveal": 1
       },
-      "icon": "arrows"
+      "icon": "arrows",
+      "tags": [
+        "picture"
+      ]
     },
     {
       "id": "line_reader",
@@ -324,7 +396,10 @@
       "board": {
         "start_line": "row"
       },
-      "icon": "scroll"
+      "icon": "scroll",
+      "tags": [
+        "picture"
+      ]
     },
     {
       "id": "column_scout",
@@ -336,7 +411,10 @@
       "board": {
         "start_line": "col"
       },
-      "icon": "ruler"
+      "icon": "ruler",
+      "tags": [
+        "picture"
+      ]
     },
     {
       "id": "overlap_sense",
@@ -348,7 +426,10 @@
       "board": {
         "start_overlap": 1
       },
-      "icon": "eye"
+      "icon": "eye",
+      "tags": [
+        "deliberate"
+      ]
     },
     {
       "id": "big_brush",
@@ -360,7 +441,10 @@
       "board": {
         "start_block": 1
       },
-      "icon": "brush"
+      "icon": "brush",
+      "tags": [
+        "picture"
+      ]
     },
     {
       "id": "cornerstone",
@@ -372,7 +456,10 @@
       "board": {
         "start_corners": 1
       },
-      "icon": "stone"
+      "icon": "stone",
+      "tags": [
+        "picture"
+      ]
     },
     {
       "id": "empty_eye",
@@ -384,7 +471,10 @@
       "board": {
         "start_empty_line": 1
       },
-      "icon": "page"
+      "icon": "page",
+      "tags": [
+        "deliberate"
+      ]
     },
     {
       "id": "proofreader",
@@ -396,7 +486,10 @@
       "stats": {
         "line_glow": 1
       },
-      "icon": "glasses"
+      "icon": "glasses",
+      "tags": [
+        "precise"
+      ]
     },
     {
       "id": "sharp_nib",
@@ -408,7 +501,10 @@
       "stats": {
         "damage_per_cell": 0.5
       },
-      "icon": "quill"
+      "icon": "quill",
+      "tags": [
+        "precise"
+      ]
     },
     {
       "id": "heavy_ink",
@@ -420,7 +516,10 @@
       "stats": {
         "damage_mult": 0.25
       },
-      "icon": "inkwell"
+      "icon": "inkwell",
+      "tags": [
+        "deliberate"
+      ]
     },
     {
       "id": "line_breaker",
@@ -432,7 +531,10 @@
       "stats": {
         "line_damage": 3
       },
-      "icon": "sword"
+      "icon": "sword",
+      "tags": [
+        "precise"
+      ]
     },
     {
       "id": "perfect_strike",
@@ -444,7 +546,10 @@
       "stats": {
         "perfect_damage_mult": 1
       },
-      "icon": "target"
+      "icon": "target",
+      "tags": [
+        "precise"
+      ]
     },
     {
       "id": "gilded_cells",
@@ -456,7 +561,10 @@
       "stats": {
         "free_cell_damage": 2
       },
-      "icon": "grid"
+      "icon": "grid",
+      "tags": [
+        "streak"
+      ]
     },
     {
       "id": "combo_strike",
@@ -468,7 +576,10 @@
       "stats": {
         "streak_damage": 4
       },
-      "icon": "bolt"
+      "icon": "bolt",
+      "tags": [
+        "streak"
+      ]
     },
     {
       "id": "steady_pace",
@@ -480,7 +591,10 @@
       "stats": {
         "speed_floor": 1
       },
-      "icon": "metronome"
+      "icon": "metronome",
+      "tags": [
+        "deliberate"
+      ]
     },
     {
       "id": "adrenaline",
@@ -492,7 +606,10 @@
       "stats": {
         "speed_cap_bonus": 1
       },
-      "icon": "sun"
+      "icon": "sun",
+      "tags": [
+        "swift"
+      ]
     },
     {
       "id": "patience",
@@ -504,7 +621,10 @@
       "stats": {
         "par_mult": 0.25
       },
-      "icon": "hourglass"
+      "icon": "hourglass",
+      "tags": [
+        "deliberate"
+      ]
     },
     {
       "id": "piercing_nib",
@@ -516,7 +636,10 @@
       "stats": {
         "armor_pierce": 3
       },
-      "icon": "sword"
+      "icon": "sword",
+      "tags": [
+        "precise"
+      ]
     },
     {
       "id": "calm_presence",
@@ -528,7 +651,10 @@
       "stats": {
         "patience_bonus": 1
       },
-      "icon": "teacup"
+      "icon": "teacup",
+      "tags": [
+        "deliberate"
+      ]
     },
     {
       "id": "steady_nerves",
@@ -541,7 +667,10 @@
         "thorn_ward": 1,
         "lash_ward": 1
       },
-      "icon": "umbrella"
+      "icon": "umbrella",
+      "tags": [
+        "guardian"
+      ]
     },
     {
       "id": "drumbeat",
@@ -553,7 +682,534 @@
       "stats": {
         "fight_momentum": 0.1
       },
-      "icon": "drum"
+      "icon": "drum",
+      "tags": [
+        "deliberate"
+      ]
+    },
+    {
+      "id": "flash_ink",
+      "name": "Flash Ink",
+      "rarity": "uncommon",
+      "max": 2,
+      "tags": [
+        "swift"
+      ],
+      "icon": "bolt",
+      "color": "#f0c64a",
+      "desc": "When your speed is x2 or better, +20% damage.",
+      "stats": {
+        "swift_burst": 0.2
+      }
+    },
+    {
+      "id": "blitz",
+      "name": "Blitz",
+      "rarity": "rare",
+      "max": 1,
+      "tags": [
+        "swift"
+      ],
+      "icon": "dragonfly",
+      "color": "#3f7fb8",
+      "desc": "The first 4 seconds of each attack don't count against your speed.",
+      "stats": {
+        "grace_seconds": 4
+      }
+    },
+    {
+      "id": "rapid_fire",
+      "name": "Rapid Fire",
+      "rarity": "common",
+      "max": 3,
+      "tags": [
+        "swift"
+      ],
+      "icon": "arrows",
+      "color": "#d9822b",
+      "desc": "Maximum speed multiplier +0.25.",
+      "stats": {
+        "speed_cap_bonus": 0.25
+      }
+    },
+    {
+      "id": "deep_focus",
+      "name": "Deep Focus",
+      "rarity": "uncommon",
+      "max": 3,
+      "tags": [
+        "deliberate"
+      ],
+      "icon": "teacup",
+      "color": "#4c8a37",
+      "desc": "+1% damage for every second you spend on an attack (up to +60%).",
+      "stats": {
+        "calm_damage": 0.01
+      }
+    },
+    {
+      "id": "tea_ceremony",
+      "name": "Tea Ceremony",
+      "rarity": "rare",
+      "max": 1,
+      "tags": [
+        "deliberate"
+      ],
+      "icon": "teacup",
+      "color": "#8a5a2b",
+      "desc": "Enemies have +1 patience and your speed multiplier never drops below x1.",
+      "stats": {
+        "patience_bonus": 1,
+        "speed_floor": 1.0
+      }
+    },
+    {
+      "id": "golden_nib",
+      "name": "Golden Nib",
+      "rarity": "uncommon",
+      "max": 2,
+      "tags": [
+        "fortune"
+      ],
+      "icon": "quill",
+      "color": "#e3a92b",
+      "desc": "+1 damage for every 10 coins you hold.",
+      "stats": {
+        "coin_damage": 1
+      }
+    },
+    {
+      "id": "lucky_find",
+      "name": "Lucky Find",
+      "rarity": "common",
+      "max": 2,
+      "tags": [
+        "fortune"
+      ],
+      "icon": "clover",
+      "color": "#4c8a37",
+      "desc": "+1 Gold Leaf cell every attack.",
+      "stats": {
+        "extra_gold": 1
+      }
+    },
+    {
+      "id": "keen_seal",
+      "name": "Keen Seal",
+      "rarity": "uncommon",
+      "max": 2,
+      "tags": [
+        "precise"
+      ],
+      "icon": "seal",
+      "color": "#c2412d",
+      "desc": "+1 Vermilion Seal cell every attack.",
+      "stats": {
+        "extra_seal": 1
+      }
+    },
+    {
+      "id": "curator",
+      "name": "Curator",
+      "rarity": "common",
+      "max": 3,
+      "tags": [
+        "picture"
+      ],
+      "icon": "frame",
+      "color": "#a8701a",
+      "desc": "Every blessing you claim also gives 3 coins.",
+      "stats": {
+        "blessing_coins": 3
+      }
+    },
+    {
+      "id": "keen_collector",
+      "name": "Keen Collector",
+      "rarity": "rare",
+      "max": 1,
+      "tags": [
+        "picture"
+      ],
+      "icon": "magnifier",
+      "color": "#7a3d8f",
+      "desc": "Claim blessings even with 1 missed cell, as long as nothing is wrong.",
+      "stats": {
+        "near_blessing": 1
+      }
+    },
+    {
+      "id": "bulwark",
+      "name": "Bulwark",
+      "rarity": "uncommon",
+      "max": 2,
+      "tags": [
+        "guardian"
+      ],
+      "icon": "shield",
+      "color": "#2f5d8a",
+      "desc": "Mistakes your shield blocks deal 3 damage to the enemy.",
+      "stats": {
+        "thorns": 3
+      }
+    },
+    {
+      "id": "field_medic",
+      "name": "Field Medic",
+      "rarity": "rare",
+      "max": 1,
+      "tags": [
+        "guardian"
+      ],
+      "icon": "teacup",
+      "color": "#c2412d",
+      "desc": "Heal 1 heart after every enemy you defeat.",
+      "stats": {
+        "heal_per_fight": 1
+      }
+    },
+    {
+      "id": "well_rounded",
+      "name": "Well-Rounded",
+      "rarity": "signature",
+      "max": 1,
+      "class": "apprentice",
+      "tags": [],
+      "icon": "star",
+      "desc": "Signature (Apprentice, level 3): Every different style you own adds +5% damage.",
+      "stats": {
+        "rounded_damage": 0.05
+      }
+    },
+    {
+      "id": "logic_engine",
+      "name": "Logic Engine",
+      "rarity": "signature",
+      "max": 1,
+      "class": "purist",
+      "tags": [
+        "precise"
+      ],
+      "icon": "grid",
+      "desc": "Signature (Purist, level 3): Perfect attacks deal +60% damage and exact lines +2.",
+      "stats": {
+        "perfect_damage_mult": 0.6,
+        "line_damage": 2
+      }
+    },
+    {
+      "id": "encyclopedia",
+      "name": "Encyclopedia",
+      "rarity": "signature",
+      "max": 1,
+      "class": "scholar",
+      "tags": [
+        "deliberate"
+      ],
+      "icon": "book",
+      "desc": "Signature (Scholar, level 3): +2 hints every stage, and +4% damage per hint you're holding.",
+      "stats": {
+        "hints_per_stage": 2,
+        "hint_damage": 0.04
+      }
+    },
+    {
+      "id": "loaded_deck",
+      "name": "Loaded Deck",
+      "rarity": "signature",
+      "max": 1,
+      "class": "gambler",
+      "tags": [
+        "fortune"
+      ],
+      "icon": "dice",
+      "desc": "Signature (Gambler, level 3): +2 Gold Leaf and +1 Vermilion Seal cells every attack.",
+      "stats": {
+        "extra_gold": 2,
+        "extra_seal": 1
+      }
+    },
+    {
+      "id": "flawless_form",
+      "name": "Flawless Form",
+      "rarity": "signature",
+      "max": 1,
+      "class": "perfectionist",
+      "tags": [
+        "precise"
+      ],
+      "icon": "target",
+      "desc": "Signature (Perfectionist, level 3): Perfect attacks deal +100% damage.",
+      "stats": {
+        "perfect_damage_mult": 1.0
+      }
+    },
+    {
+      "id": "sprint",
+      "name": "Sprint",
+      "rarity": "signature",
+      "max": 1,
+      "class": "speedrunner",
+      "tags": [
+        "swift"
+      ],
+      "icon": "dragonfly",
+      "desc": "Signature (Speedrunner, level 3): Maximum speed multiplier +0.75.",
+      "stats": {
+        "speed_cap_bonus": 0.75
+      }
+    },
+    {
+      "id": "seismic_charge",
+      "name": "Seismic Charge",
+      "rarity": "signature",
+      "max": 1,
+      "class": "sapper",
+      "tags": [],
+      "icon": "flame",
+      "desc": "Signature (Sapper, level 3): Safe digs deal +0.5 damage each.",
+      "stats": {
+        "sapper_dig_damage": 0.5
+      }
+    },
+    {
+      "id": "overdrive",
+      "name": "Overdrive",
+      "rarity": "signature",
+      "max": 1,
+      "class": "tinkerer",
+      "tags": [],
+      "icon": "gear",
+      "desc": "Signature (Tinkerer, level 3): Ledgers drain twice as fast.",
+      "stats": {
+        "tink_ledger": 1.0
+      }
+    },
+    {
+      "id": "swarm_bane",
+      "name": "Swarm Bane",
+      "rarity": "signature",
+      "max": 1,
+      "class": "survivor",
+      "tags": [],
+      "icon": "moth",
+      "desc": "Signature (Survivor, level 3): Turret damage +50%.",
+      "stats": {
+        "surv_damage": 0.5
+      }
+    },
+    {
+      "id": "ink_meditation",
+      "name": "Ink Meditation",
+      "rarity": "signature",
+      "max": 1,
+      "class": "calligrapher",
+      "tags": [
+        "deliberate"
+      ],
+      "icon": "brush",
+      "desc": "Signature (Calligrapher, level 3): Your time-based damage bonus can reach 40% higher.",
+      "stats": {
+        "calm_cap": 0.4
+      }
+    },
+    {
+      "id": "philosophers_ink",
+      "name": "Philosopher's Ink",
+      "rarity": "signature",
+      "max": 1,
+      "class": "alchemist",
+      "tags": [
+        "picture"
+      ],
+      "icon": "bottle",
+      "desc": "Signature (Alchemist, level 3): Every blessing you claim triggers twice.",
+      "stats": {
+        "double_blessing": 1
+      }
+    },
+    {
+      "id": "golden_brush",
+      "name": "Golden Brush",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "first_victory",
+      "tags": [],
+      "icon": "brush",
+      "desc": "Masterwork: +25% damage.",
+      "stats": {
+        "damage_mult": 0.25
+      }
+    },
+    {
+      "id": "compass_rose",
+      "name": "Compass Rose",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "win_hard",
+      "tags": [
+        "deliberate"
+      ],
+      "icon": "compass",
+      "desc": "Masterwork: Enemies have +2 patience.",
+      "stats": {
+        "patience_bonus": 2
+      }
+    },
+    {
+      "id": "crown_of_ink",
+      "name": "Crown of Ink",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "win_hardest",
+      "tags": [],
+      "icon": "crown",
+      "desc": "Masterwork: Every style set counts 1 extra piece.",
+      "stats": {
+        "set_bonus_all": 1
+      }
+    },
+    {
+      "id": "spirit_lantern",
+      "name": "Spirit Lantern",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "versatile",
+      "tags": [
+        "guardian"
+      ],
+      "icon": "lantern",
+      "desc": "Masterwork: +2 max hearts.",
+      "stats": {
+        "max_hearts": 2
+      }
+    },
+    {
+      "id": "lightning_script",
+      "name": "Lightning Script",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "speed_demon",
+      "tags": [
+        "swift"
+      ],
+      "icon": "bolt",
+      "desc": "Masterwork: Speed cap +1 and +25% damage at x2 speed or better.",
+      "stats": {
+        "speed_cap_bonus": 1.0,
+        "swift_burst": 0.25
+      }
+    },
+    {
+      "id": "hourglass_of_ages",
+      "name": "Hourglass of Ages",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "deep_thinker",
+      "tags": [
+        "deliberate"
+      ],
+      "icon": "hourglass",
+      "desc": "Masterwork: +1% damage per second spent on an attack, and that bonus can reach 40% higher.",
+      "stats": {
+        "calm_damage": 0.01,
+        "calm_cap": 0.4
+      }
+    },
+    {
+      "id": "perfect_circle",
+      "name": "Perfect Circle",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "flawless",
+      "tags": [
+        "precise"
+      ],
+      "icon": "target",
+      "desc": "Masterwork: Perfect attacks +100% damage, exact lines +2.",
+      "stats": {
+        "perfect_damage_mult": 1.0,
+        "line_damage": 2
+      }
+    },
+    {
+      "id": "endless_ink",
+      "name": "Endless Ink",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "streak_master",
+      "tags": [
+        "streak"
+      ],
+      "icon": "drop",
+      "desc": "Masterwork: Streaks trigger 2 fills sooner and free cells chain.",
+      "stats": {
+        "streak_reduce": 2,
+        "streak_chain": 1
+      }
+    },
+    {
+      "id": "gallery",
+      "name": "The Gallery",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "collector",
+      "tags": [
+        "picture"
+      ],
+      "icon": "frame",
+      "desc": "Masterwork: Every blessing triggers twice.",
+      "stats": {
+        "double_blessing": 1
+      }
+    },
+    {
+      "id": "midas_seal",
+      "name": "Midas Seal",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "tycoon",
+      "tags": [
+        "fortune"
+      ],
+      "icon": "coin",
+      "desc": "Masterwork: +1 damage per 10 coins held and +2 Gold Leaf cells.",
+      "stats": {
+        "coin_damage": 1,
+        "extra_gold": 2
+      }
+    },
+    {
+      "id": "aegis",
+      "name": "Aegis",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "untouchable",
+      "tags": [
+        "guardian"
+      ],
+      "icon": "shield",
+      "desc": "Masterwork: +2 free mistakes per attack; blocked mistakes deal 4 damage.",
+      "stats": {
+        "mistake_tolerance": 2,
+        "thorns": 4
+      }
+    },
+    {
+      "id": "prism",
+      "name": "Prism",
+      "rarity": "masterwork",
+      "max": 1,
+      "feat": "set_master",
+      "tags": [
+        "picture"
+      ],
+      "icon": "gem",
+      "desc": "Masterwork: Blessings with 1 missed cell still count, and give 5 coins.",
+      "stats": {
+        "near_blessing": 1,
+        "blessing_coins": 5
+      }
     }
   ]
 }

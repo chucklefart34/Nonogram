@@ -1,0 +1,203 @@
+{
+  "_doc": "Style sets. Every upgrade has a tag; owning 2/4/6 upgrades (copies count) of a tag activates that tier's stats. 'set_bonus_all' adds pieces to every set.",
+  "order": [
+    "swift",
+    "deliberate",
+    "precise",
+    "streak",
+    "picture",
+    "fortune",
+    "guardian"
+  ],
+  "sets": {
+    "swift": {
+      "name": "Swift",
+      "icon": "bolt",
+      "color": "#d9822b",
+      "blurb": "Fast attacks, high speed multipliers.",
+      "tiers": {
+        "2": {
+          "desc": "Speed cap +0.25",
+          "stats": {
+            "speed_cap_bonus": 0.25
+          }
+        },
+        "4": {
+          "desc": "+15% damage at x2 speed; first 2 seconds are free",
+          "stats": {
+            "swift_burst": 0.15,
+            "grace_seconds": 2
+          }
+        },
+        "6": {
+          "desc": "Speed cap +0.5, +25% damage at x2 speed",
+          "stats": {
+            "speed_cap_bonus": 0.5,
+            "swift_burst": 0.25
+          }
+        }
+      }
+    },
+    "deliberate": {
+      "name": "Deliberate",
+      "icon": "teacup",
+      "color": "#4c8a37",
+      "blurb": "Take your time; damage grows the longer you think.",
+      "tiers": {
+        "2": {
+          "desc": "Enemies +1 patience",
+          "stats": {
+            "patience_bonus": 1
+          }
+        },
+        "4": {
+          "desc": "+1% damage per second on an attack (up to +60%)",
+          "stats": {
+            "calm_damage": 0.01
+          }
+        },
+        "6": {
+          "desc": "Time bonus cap +40%; speed never below x1.25",
+          "stats": {
+            "calm_cap": 0.4,
+            "speed_floor": 1.25
+          }
+        }
+      }
+    },
+    "precise": {
+      "name": "Precise",
+      "icon": "target",
+      "color": "#c2412d",
+      "blurb": "Perfect boards and exact lines.",
+      "tiers": {
+        "2": {
+          "desc": "+1 damage per exact line",
+          "stats": {
+            "line_damage": 1
+          }
+        },
+        "4": {
+          "desc": "Perfect attacks +50%",
+          "stats": {
+            "perfect_damage_mult": 0.5
+          }
+        },
+        "6": {
+          "desc": "+1 Vermilion Seal; perfect attacks +50% more",
+          "stats": {
+            "extra_seal": 1,
+            "perfect_damage_mult": 0.5
+          }
+        }
+      }
+    },
+    "streak": {
+      "name": "Streak",
+      "icon": "flame",
+      "color": "#f08a3a",
+      "blurb": "Chains of correct fills that place free cells.",
+      "tiers": {
+        "2": {
+          "desc": "Streaks trigger 1 fill sooner",
+          "stats": {
+            "streak_reduce": 1
+          }
+        },
+        "4": {
+          "desc": "Free cells deal +2 damage",
+          "stats": {
+            "free_cell_damage": 2
+          }
+        },
+        "6": {
+          "desc": "Free cells chain; +4 damage per streak",
+          "stats": {
+            "streak_chain": 1,
+            "streak_damage": 4
+          }
+        }
+      }
+    },
+    "picture": {
+      "name": "Picture",
+      "icon": "frame",
+      "color": "#7a3d8f",
+      "blurb": "Hunt the hidden pictures and their blessings.",
+      "tiers": {
+        "2": {
+          "desc": "Blessings also give 3 coins",
+          "stats": {
+            "blessing_coins": 3
+          }
+        },
+        "4": {
+          "desc": "Claim blessings with 1 missed cell",
+          "stats": {
+            "near_blessing": 1
+          }
+        },
+        "6": {
+          "desc": "Blessings trigger twice",
+          "stats": {
+            "double_blessing": 1
+          }
+        }
+      }
+    },
+    "fortune": {
+      "name": "Fortune",
+      "icon": "coin",
+      "color": "#a8701a",
+      "blurb": "Coins, gold leaf and turning wealth into power.",
+      "tiers": {
+        "2": {
+          "desc": "+25% coins",
+          "stats": {
+            "coin_mult": 0.25
+          }
+        },
+        "4": {
+          "desc": "+1 damage per 10 coins held",
+          "stats": {
+            "coin_damage": 1
+          }
+        },
+        "6": {
+          "desc": "+2 Gold Leaf; +1 more damage per 10 coins",
+          "stats": {
+            "extra_gold": 2,
+            "coin_damage": 1
+          }
+        }
+      }
+    },
+    "guardian": {
+      "name": "Guardian",
+      "icon": "shield",
+      "color": "#2f5d8a",
+      "blurb": "Forgiving shields that strike back.",
+      "tiers": {
+        "2": {
+          "desc": "+1 free mistake per attack",
+          "stats": {
+            "mistake_tolerance": 1
+          }
+        },
+        "4": {
+          "desc": "Blocked mistakes deal 3 damage",
+          "stats": {
+            "thorns": 3
+          }
+        },
+        "6": {
+          "desc": "Heal 1 after each win; +1 max heart",
+          "stats": {
+            "heal_per_fight": 1,
+            "max_hearts": 1
+          }
+        }
+      }
+    }
+  }
+}

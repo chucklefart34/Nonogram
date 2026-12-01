@@ -12,6 +12,8 @@ var wins_by_class := {}
 var daily_best := {}
 var class_levels := {}   # class upgrade track id -> owned level
 var scrap: int = 0       # Survivor loot: buys tracks whose currency is "scrap"
+var class_xp := {}       # class id -> total XP earned playing it
+var feats_done := {}     # feat id -> true
 
 const STAT_KEYS := ["runs_started", "runs_won", "puzzles_solved", "perfect_puzzles", "bosses_defeated",
 	"best_score", "best_streak", "total_time", "cells_filled", "mistakes", "endless_best_stage", "lumens_earned"]
@@ -85,6 +87,45 @@ func bonus_base() -> Dictionary:
 		for k in s:
 			out[k] = int(out.get(k, 0)) + int(s[k])
 	return out
+
+
+# --- Character levels & feats ---------------------------------------------------
+
+## XP needed to go from `level` to level + 1.
+static func xp_for_level(level: int) -> int:
+	return int(round(float(DB.class_levels.get("base_xp", 80)) * pow(float(DB.class_levels.get("growth", 1.4)), level - 1)))
+
+
+func class_level(class_id: String) -> int:
+	var xp := int(class_xp.get(class_id, 0))
+	var lvl := 1
+	var mx := int(DB.class_levels.get("max", 10))
+	while lvl < mx and xp >= xp_for_level(lvl):
+		xp -= xp_for_level(lvl)
+		lvl += 1
+	return lvl
+
+
+## [xp into the current level, xp needed for the next] (next = 0 at max).
+func class_progress(class_id: String) -> Vector2i:
+	var xp := int(class_xp.get(class_id, 0))
+	var lvl := 1
+	var mx := int(DB.class_levels.get("max", 10))
+	while lvl < mx and xp >= xp_for_level(lvl):
+		xp -= xp_for_level(lvl)
+		lvl += 1
+	return Vector2i(xp, xp_for_level(lvl) if lvl < mx else 0)
+
+
+## Adds XP; returns how many levels were gained.
+func add_class_xp(class_id: String, xp: int) -> int:
+	var before := class_level(class_id)
+	class_xp[class_id] = int(class_xp.get(class_id, 0)) + maxi(0, xp)
+	return class_level(class_id) - before
+
+
+func feat_done(id: String) -> bool:
+	return bool(feats_done.get(id, false))
 
 
 # --- Class upgrades -------------------------------------------------------------
@@ -169,7 +210,7 @@ func to_dict() -> Dictionary:
 	return {
 		"lumens": lumens, "lifetime_lumens": lifetime_lumens, "unlocked": unlocked,
 		"discovered_relics": discovered_relics, "max_heat": max_heat, "stats": stats,
-		"wins_by_class": wins_by_class, "daily_best": daily_best, "class_levels": class_levels, "scrap": scrap,
+		"wins_by_class": wins_by_class, "daily_best": daily_best, "class_levels": class_levels, "scrap": scrap, "class_xp": class_xp, "feats_done": feats_done,
 	}
 
 
@@ -186,6 +227,12 @@ static func from_dict(d: Dictionary) -> MetaProfile:
 	p.wins_by_class = d.get("wins_by_class", {})
 	p.daily_best = d.get("daily_best", {})
 	p.scrap = int(d.get("scrap", 0))
+	var cx: Dictionary = d.get("class_xp", {})
+	for k in cx:
+		p.class_xp[str(k)] = int(cx[k])
+	var fdn: Dictionary = d.get("feats_done", {})
+	for k in fdn:
+		p.feats_done[str(k)] = bool(fdn[k])
 	var cl: Dictionary = d.get("class_levels", {})
 	for k in cl:
 		p.class_levels[str(k)] = int(cl[k])

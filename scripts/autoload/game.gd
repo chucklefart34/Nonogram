@@ -413,6 +413,16 @@ func end_run(won: bool, abandoned: bool = false) -> void:
 	profile.lumens += total
 	profile.lifetime_lumens += total
 	profile.add_stat("lumens_earned", total)
+	# Character XP (bigger for harder difficulties and deeper runs).
+	var dm := float(DB.difficulty(run.difficulty).get("lumens_mult", 1.0))
+	var xp := int(round((10.0 * int(st.get("puzzles_solved", 0)) + 25.0 * run.stage + (60.0 if won else 0.0)) * dm))
+	var levels_gained := profile.add_class_xp(run.class_id, xp)
+	# Feats unlock Masterwork upgrades.
+	var counts := run.tag_counts()
+	var max_set := 0
+	for t in counts:
+		max_set = maxi(max_set, run.set_tier(str(t), counts))
+	run.stats["max_set"] = max_set
 	# Survivor loot is banked whether the run was won or lost.
 	var scrap := int(run.mode_state.get("survivor", {}).get("scrap", 0))
 	profile.scrap += scrap
@@ -422,6 +432,7 @@ func end_run(won: bool, abandoned: bool = false) -> void:
 		if profile.heat_available():
 			profile.max_heat = clampi(maxi(profile.max_heat, run.heat + 1), 0, DB.heat_levels.size())
 	_sync_profile_stats()
+	var new_feats := check_feats(run, won)
 	profile.max_stat("best_score", run.score)
 	if run.mode == "endless":
 		profile.max_stat("endless_best_stage", run.stage + 1)
@@ -436,12 +447,43 @@ func end_run(won: bool, abandoned: bool = false) -> void:
 		"stage": run.stage, "stage_name": run.stage_name(), "score": run.score, "coins": run.coins,
 		"relics": run.relics.duplicate(), "stats": run.stats.duplicate(), "lumens": total,
 		"lumen_lines": lines, "new_daily_best": new_daily_best, "scrap": scrap,
+		"class_xp": xp, "levels_gained": levels_gained, "class_level": profile.class_level(run.class_id),
+		"feats": new_feats,
 	}
 	Saves.clear_run()
 	save_profile()
 	run = null
 	AudioManager.set_mood("normal")
 	goto("summary")
+
+
+## Marks any newly completed feats; returns their ids.
+func check_feats(r: RunState, won: bool) -> Array:
+	var out := []
+	for f in DB.feats:
+		var id := str(f.get("id", ""))
+		if profile.feat_done(id):
+			continue
+		var ok := false
+		match str(f.get("type", "")):
+			"win":
+				ok = won
+			"win_difficulty":
+				ok = won and r.difficulty == str(f.get("value", ""))
+			"class_wins":
+				var n := 0
+				for c in profile.wins_by_class:
+					if int(profile.wins_by_class[c]) > 0:
+						n += 1
+				ok = n >= int(f.get("value", 3))
+			"run_stat":
+				ok = float(r.stats.get(str(f.get("stat", "")), 0)) >= float(f.get("value", 1))
+			"no_damage_win":
+				ok = won and int(r.stats.get("hearts_lost", 0)) == 0
+		if ok:
+			profile.feats_done[id] = true
+			out.append(id)
+	return out
 
 
 ## Pushes run-level stats into the lifetime profile (idempotent per run via deltas).

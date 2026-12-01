@@ -54,6 +54,7 @@ func build() -> void:
 		if _first_card == null:
 			_first_card = card
 	center.add_child(cards)
+	center.add_child(StyleUI.sets_panel(run))
 
 	if wide:
 		var v := UIKit.vbox(16)

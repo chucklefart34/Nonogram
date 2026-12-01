@@ -142,7 +142,7 @@ func _offer_card(kind: String, id: String) -> ChoiceCard:
 	var urar := str(u.get("rarity", "common"))
 	var run: RunState = Game.run
 	var owned := run.upgrade_count(id)
-	var foot := urar.capitalize() + ("  ·  owned x%d" % owned if owned > 0 else "")
+	var foot := StyleUI.upgrade_footer(run, id)
 	return ChoiceCard.make(str(u.get("name", id)), str(u.get("desc", "")), DB.rarity_color(urar).lerp(UIKit.PURPLE, 0.4), RelicIcon.for_upgrade(id, 76), foot)
 
 

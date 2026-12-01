@@ -22,6 +22,7 @@ static func stat(run: RunState, key: String) -> float:
 		var ud: Dictionary = DB.upgrade(str(uid))
 		total += float(ud.get("stats", {}).get(key, 0.0)) * float(run.upgrades[uid])
 	total += float(run.meta_stats.get(key, 0.0))
+	total += run.synergy_stat(key)
 	return total
 
 

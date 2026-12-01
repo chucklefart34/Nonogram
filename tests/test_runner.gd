@@ -50,6 +50,12 @@ func _ready() -> void:
 		"test_survivor_mode",
 		"test_mode_classes_full_runs",
 		"test_mode_classes_cost_lumens",
+		"test_style_sets",
+		"test_adaptive_offers",
+		"test_signatures_and_masterworks",
+		"test_class_levels_and_feats",
+		"test_deliberate_and_new_classes",
+		"test_run_length",
 	]
 	for t in tests:
 		_current = t
@@ -315,10 +321,14 @@ func test_full_run_completes() -> void:
 # --- Attack loop -------------------------------------------------------------
 
 ## Perfect bot: each attack fills the solution in `time_factor` x par, submits.
+var _sim_seconds := 0.0
+
+
 func _bot_fight(s: PuzzleSession, time_factor: float) -> int:
 	var rounds := 0
 	while not s.finished and rounds < 60:
 		rounds += 1
+		_sim_seconds += 7.0 + s.attack_par() * time_factor
 		s.paused = false  # the UI countdown would unpause
 		for i in s.puzzle.cell_count():
 			if s.puzzle.solution[i] == 1:
@@ -373,7 +383,7 @@ func test_attack_speed_multiplier() -> void:
 	var par := s.attack_par()
 	check(is_equal_approx(s.speed_multiplier(par), 1.0), "x1 at par")
 	check(is_equal_approx(s.speed_multiplier(par / 2.0), 2.0), "x2 at half par")
-	check(is_equal_approx(s.speed_multiplier(par * 100.0), 0.5), "clamped at x0.5")
+	check(is_equal_approx(s.speed_multiplier(par * 100.0), DB.combat_num("speed_min", 0.75)), "clamped at the speed floor")
 	check(is_equal_approx(s.speed_multiplier(0.01), DB.combat_num("speed_max", 2.5)), "clamped at the speed cap")
 
 
@@ -615,7 +625,7 @@ func test_full_run_each_difficulty() -> void:
 			else:
 				EventLogic.resolve(run, DB.event_def(str(node.get("event", ""))), 0)
 			run.step += 1
-		check(run.stage == RunState.STANDARD_STAGES - 1 and run.hearts > 0, "%s run completed" % d)
+		check(run.stage == run.stage_count() - 1 and run.hearts > 0, "%s run completed" % d)
 
 
 # --- Patience, traits, balance -------------------------------------------------
@@ -732,6 +742,7 @@ func test_balance_simulation() -> void:
 			var wins := 0
 			var lost_total := 0
 			var attacks := 0
+			_sim_seconds = 0.0
 			for trial in 4:
 				var run := _run_with(d)
 				run.seed_value = 1000 + trial * 77
@@ -769,7 +780,7 @@ func test_balance_simulation() -> void:
 					run.step += 1
 				if not dead:
 					wins += 1
-			print("  balance %-8s speed x%.1f: %d/4 wins, %.1f hearts lost/run, %.1f attacks/run" % [d, 1.0 / tf, wins, lost_total / 4.0, attacks / 4.0])
+			print("  balance %-8s speed x%.1f: %d/4 wins, %.1f hearts lost/run, %.1f attacks/run, ~%.1f min/run" % [d, 1.0 / tf, wins, lost_total / 4.0, attacks / 4.0, _sim_seconds / 4.0 / 60.0])
 			if tf <= 0.5:
 				check(wins == 4, "%s: a strong player wins (%d/4)" % [d, wins])
 
@@ -1225,3 +1236,175 @@ func test_mode_classes_cost_lumens() -> void:
 		check(int(DB.unlock(uid).get("cost", 0)) >= 100, "%s costs Lumens" % cid)
 		p.lumens = int(DB.unlock(uid)["cost"])
 		check(p.buy(uid) and p.class_available(cid) and p.lumens == 0, "%s unlocks with Lumens" % cid)
+
+
+# --- Playstyle systems ----------------------------------------------------------
+
+func test_style_sets() -> void:
+	var run := _run_with("hard")
+	check(run.tag_counts().is_empty() and run.synergy_stat("speed_cap_bonus") == 0.0, "no sets at start")
+	run.add_upgrade("swiftness")
+	check(run.set_tier("swift") == 0, "1 piece: no tier")
+	run.add_upgrade("rapid_fire")
+	check(run.set_tier("swift") == 2, "2 pieces: tier 2")
+	var cap2 := Effects.stat(run, "speed_cap_bonus")
+	check(cap2 >= 0.25 + 0.25, "tier 2 bonus adds to stats (%s)" % str(cap2))
+	run.add_upgrade("rapid_fire")
+	run.add_upgrade("adrenaline")
+	check(run.set_tier("swift") == 4 and Effects.stat(run, "swift_burst") >= 0.15, "tier 4 bonus")
+	# Every upgrade has a known style tag (or is untagged masterwork/signature).
+	for id in DB.upgrade_order:
+		var u: Dictionary = DB.upgrade(id)
+		for t in u.get("tags", []):
+			check(not DB.synergy(str(t)).is_empty(), "upgrade %s tag %s exists" % [id, t])
+		if not u.has("feat") and not u.has("class"):
+			check((u.get("tags", []) as Array).size() >= 1, "upgrade %s has a style" % id)
+	for t in DB.synergy_order():
+		var n := 0
+		for id in DB.upgrade_order:
+			if (DB.upgrade(id).get("tags", []) as Array).has(t) and not DB.upgrade(id).has("feat") and not DB.upgrade(id).has("class"):
+				n += 1
+		check(n >= 4, "style %s has enough upgrades to build around (%d)" % [t, n])
+	# Crown of Ink: +1 piece to every owned set.
+	var r2 := _run_with("hard", ["swiftness"])
+	r2.add_upgrade("crown_of_ink")
+	check(int(r2.tag_counts().get("swift", 0)) == 2, "set_bonus_all adds a piece")
+
+
+func test_adaptive_offers() -> void:
+	var run := _run_with("hard")
+	var base := RunGenerator.upgrade_weight(run, "deep_focus")
+	run.stats["style_attacks"] = 10
+	run.stats["style_slow"] = 9
+	run.stats["style_speed_sum"] = 8.0
+	check(run.top_style() == "deliberate", "slow play reads as Deliberate (%s)" % run.top_style())
+	check(RunGenerator.upgrade_weight(run, "deep_focus") > base * 1.8, "Deliberate upgrades get offered more")
+	check(RunGenerator.fits_style(run, "deep_focus") and not RunGenerator.fits_style(run, "rapid_fire"), "fits-style badge")
+	var fast := _run_with("hard")
+	fast.stats["style_attacks"] = 10
+	fast.stats["style_speed_sum"] = 19.0
+	check(fast.top_style() == "swift", "fast play reads as Swift")
+	# Over many rolls, a Deliberate player sees more Deliberate offers than a Swift one.
+	var dl := 0
+	var sw := 0
+	for k in 60:
+		for id in RunGenerator.roll_upgrade_choices(run, 3):
+			if (DB.upgrade(id).get("tags", []) as Array).has("deliberate"):
+				dl += 1
+		for id in RunGenerator.roll_upgrade_choices(fast, 3):
+			if (DB.upgrade(id).get("tags", []) as Array).has("deliberate"):
+				sw += 1
+	check(dl > sw * 1.4, "offers lean into the player's style (%d vs %d)" % [dl, sw])
+
+
+func test_signatures_and_masterworks() -> void:
+	var saved_xp: Dictionary = Game.profile.class_xp.duplicate()
+	var saved_feats: Dictionary = Game.profile.feats_done.duplicate()
+	Game.profile.class_xp = {}
+	Game.profile.feats_done = {}
+	var run := _run_with("hard")
+	check(not RunGenerator.upgrade_allowed(run, "well_rounded"), "signature locked below its level")
+	check(not RunGenerator.upgrade_allowed(run, "golden_brush"), "masterwork locked without its feat")
+	check(not RunGenerator.upgrade_allowed(run, "sprint"), "other classes' signatures never appear")
+	Game.profile.class_xp["apprentice"] = 99999
+	Game.profile.feats_done["first_victory"] = true
+	check(RunGenerator.upgrade_allowed(run, "well_rounded"), "signature unlocks at its level")
+	check(RunGenerator.upgrade_allowed(run, "golden_brush"), "masterwork unlocks with its feat")
+	check(not RunGenerator.upgrade_allowed(run, "sprint"), "still not another class's signature")
+	Game.profile.class_xp = saved_xp
+	Game.profile.feats_done = saved_feats
+	for f in DB.feats:
+		var found := false
+		for id in DB.upgrade_order:
+			if str(DB.upgrade(id).get("feat", "")) == str(f["id"]):
+				found = true
+		check(found, "feat %s rewards a masterwork" % f["id"])
+	for cid in DB.class_order:
+		var found2 := false
+		for id in DB.upgrade_order:
+			if str(DB.upgrade(id).get("class", "")) == str(cid):
+				found2 = true
+		check(found2, "class %s has a signature upgrade" % cid)
+
+
+func test_class_levels_and_feats() -> void:
+	var p := MetaProfile.new()
+	check(p.class_level("scholar") == 1, "start at level 1")
+	var gained := p.add_class_xp("scholar", MetaProfile.xp_for_level(1) + MetaProfile.xp_for_level(2))
+	check(gained == 2 and p.class_level("scholar") == 3, "XP levels up (%d)" % p.class_level("scholar"))
+	check(MetaProfile.xp_for_level(5) > MetaProfile.xp_for_level(2), "levels cost more XP over time")
+	p.add_class_xp("scholar", 9999999)
+	check(p.class_level("scholar") == int(DB.class_levels.get("max", 10)), "level cap")
+	var rt := MetaProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(rt.class_level("scholar") == p.class_level("scholar"), "class XP saved")
+	var r := RunState.create("scholar", "standard", 0, 3, p)
+	check(float(r.meta_stats.get("damage_mult", 0.0)) > 0.2, "character level adds damage")
+	# Feats from run stats.
+	var saved: Dictionary = Game.profile.feats_done.duplicate()
+	Game.profile.feats_done = {}
+	var run := _run_with("hard")
+	run.stats["perfect_attacks"] = 20
+	run.stats["blessings"] = 3
+	var got := Game.check_feats(run, true)
+	check(got.has("flawless") and got.has("first_victory") and got.has("win_hard"), "feats complete (%s)" % str(got))
+	check(not got.has("collector"), "unmet feats stay locked")
+	check(Game.check_feats(run, true).is_empty(), "feats only complete once")
+	Game.profile.feats_done = saved
+
+
+func test_deliberate_and_new_classes() -> void:
+	# Deliberate: damage grows with time spent.
+	var quick := _quiet_with_upgrades(["deep_focus", "deep_focus"], 5.0)
+	var slow := _quiet_with_upgrades(["deep_focus", "deep_focus"], 60.0)
+	check(float(slow["calm"]) > float(quick["calm"]) and float(slow["calm"]) <= 0.6 + 0.001, "time bonus grows and caps (%s)" % str(slow["calm"]))
+	# Calligrapher: no speed multiplier, big time bonus.
+	var p := MetaProfile.new()
+	var cr := RunState.create("calligrapher", "standard", 0, 5, p)
+	cr.difficulty = "hard"
+	var cs := _quiet_session()
+	cs.start(cr, _node(5, 5))
+	check(is_equal_approx(cs.speed_multiplier(0.5), 1.0) and is_equal_approx(cs.speed_multiplier(999.0), 1.0), "Calligrapher has no speed multiplier")
+	# Alchemist: blessings with a missed cell, and each one adds damage.
+	var ar := RunState.create("alchemist", "standard", 0, 5, p)
+	ar.difficulty = "hard"
+	check(ar.upgrade_count("curator") == 1, "Alchemist starts with Curator")
+	var asx := _quiet_session()
+	asx.start(ar, _node(5, 5))
+	asx.extras_enabled = true
+	asx.glyph_id = "coin"
+	var skipped := false
+	for i in asx.puzzle.cell_count():
+		if asx.puzzle.solution[i] == 1:
+			if not skipped:
+				skipped = true
+				continue
+			asx.act(i, "fill")
+	asx.attack_elapsed = 10.0
+	var res := asx.submit()
+	check(not (res["blessing"] as Dictionary).is_empty(), "Alchemist claims a blessing with 1 missed cell")
+	check(int(ar.stats.get("blessings", 0)) == 1, "blessings are counted")
+
+
+func _quiet_with_upgrades(ups: Array, seconds: float) -> Dictionary:
+	var run := _run_with("hard", ups)
+	run.hearts = 99
+	var s := _quiet_session()
+	s.start(run, _node(5, 5))
+	s.enemy["hp"] = 99999
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1:
+			s.act(i, "fill")
+	s.attack_elapsed = seconds
+	return s.submit()
+
+
+func test_run_length() -> void:
+	for d in ["easy", "hard", "hardest"]:
+		var run := _run_with(d)
+		var want := int(DB.difficulty(d).get("stages", 4))
+		check(run.stage_count() == want, "%s has %d stages" % [d, want])
+		RunGenerator.begin_stage(run)
+		check(str(run.map[-1][0]["type"]) == "boss", "%s stages end in a boss" % d)
+	var e := _run_with("easy")
+	e.stage = e.stage_count() - 1
+	check(RunGenerator.pick_boss(e) == "grand_weaver", "the last stage always has the final boss")

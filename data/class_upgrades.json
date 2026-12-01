@@ -541,6 +541,122 @@
         },
         "desc": "+1 free bite per attack per level."
       }
+    ],
+    "calligrapher": [
+      {
+        "id": "cal_focus",
+        "name": "Steady Brush",
+        "icon": "brush",
+        "max": 5,
+        "base_cost": 25,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "calm_damage": 0.002
+          }
+        },
+        "desc": "+0.2% damage per second per level."
+      },
+      {
+        "id": "cal_patience",
+        "name": "Stillness",
+        "icon": "teacup",
+        "max": 2,
+        "base_cost": 60,
+        "growth": 2.2,
+        "per_level": {
+          "stats": {
+            "patience_bonus": 1
+          }
+        },
+        "desc": "Enemies +1 patience per level."
+      },
+      {
+        "id": "cal_lines",
+        "name": "Clean Strokes",
+        "icon": "ruler",
+        "max": 5,
+        "base_cost": 25,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "line_damage": 1
+          }
+        },
+        "desc": "+1 damage per exact line per level."
+      },
+      {
+        "id": "cal_heart",
+        "name": "Calm Mind",
+        "icon": "heart",
+        "max": 2,
+        "base_cost": 50,
+        "growth": 2.2,
+        "per_level": {
+          "base": {
+            "hearts": 1
+          }
+        },
+        "desc": "+1 max heart per level."
+      }
+    ],
+    "alchemist": [
+      {
+        "id": "alc_power",
+        "name": "Transmutation",
+        "icon": "bottle",
+        "max": 5,
+        "base_cost": 30,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "blessing_damage": 0.01
+          }
+        },
+        "desc": "+1% damage per blessing claimed, per level."
+      },
+      {
+        "id": "alc_coins",
+        "name": "Gilded Pictures",
+        "icon": "coin",
+        "max": 5,
+        "base_cost": 20,
+        "growth": 1.7,
+        "per_level": {
+          "stats": {
+            "blessing_coins": 1
+          }
+        },
+        "desc": "+1 coin per blessing per level."
+      },
+      {
+        "id": "alc_hints",
+        "name": "Reagents",
+        "icon": "bulb",
+        "max": 3,
+        "base_cost": 25,
+        "growth": 1.9,
+        "per_level": {
+          "base": {
+            "hints": 1
+          }
+        },
+        "desc": "+1 starting hint per level."
+      },
+      {
+        "id": "alc_heart",
+        "name": "Elixir",
+        "icon": "heart",
+        "max": 2,
+        "base_cost": 50,
+        "growth": 2.2,
+        "per_level": {
+          "base": {
+            "hearts": 1
+          }
+        },
+        "desc": "+1 max heart per level."
+      }
     ]
   }
 }

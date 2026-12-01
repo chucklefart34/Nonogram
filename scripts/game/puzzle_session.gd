@@ -148,7 +148,9 @@ func attack_par() -> float:
 
 ## Damage multiplier from speed: par / seconds taken, clamped.
 func speed_multiplier(seconds: float = -1.0) -> float:
-	var t := maxf(attack_elapsed if seconds < 0.0 else seconds, 1.0)
+	if attack_mode and Effects.stat(run, "fixed_speed") > 0.0:
+		return 1.0
+	var t := maxf((attack_elapsed if seconds < 0.0 else seconds) - Effects.stat(run, "grace_seconds"), 1.0)
 	var lo := maxf(maxf(DB.combat_num("speed_min", 0.5), Effects.stat(run, "speed_floor")), attack_floor)
 	var hi := maxf(lo, DB.combat_num("speed_max", 3.0) + Effects.stat(run, "speed_cap_bonus"))
 	if attack_mode and has_trait("slippery"):
@@ -504,6 +506,7 @@ func lose_hearts(n: int, reason: String) -> void:
 	if finished:
 		return
 	run.hearts -= n
+	run.add_stat("hearts_lost", n)
 	toast.emit("%s: -%d heart%s" % [reason, n, "" if n == 1 else "s"], "bad")
 	if run.hearts <= 0:
 		var ctx := {"session": self}
@@ -891,13 +894,32 @@ func _roll_special() -> void:
 		if not bonus.has(i) and board.cells[i] == BoardState.UNKNOWN:
 			free.append(i)
 	for kind in ["gold", "seal"]:
-		var n := int(DB.combat.get("special_cells", {}).get(kind, {}).get("count", 1))
+		var n := int(DB.combat.get("special_cells", {}).get(kind, {}).get("count", 1)) + int(Effects.stat(run, "extra_" + kind))
 		for k in n:
 			if free.is_empty():
 				return
 			var idx: int = free[r.randi_range(0, free.size() - 1)]
 			free.erase(idx)
 			special[idx] = kind
+
+
+## Records how the player is playing (feeds style-matched offers and feats).
+func _track_style(res: Dictionary, par: float) -> void:
+	run.add_stat("style_attacks", 1)
+	run.stats["style_speed_sum"] = float(run.stats.get("style_speed_sum", 0.0)) + float(res["speed"])
+	if float(res["time"]) > par:
+		run.add_stat("style_slow", 1)
+	if bool(res["perfect"]):
+		run.add_stat("perfect_attacks", 1)
+		if float(res["time"]) > par:
+			run.add_stat("patient_perfects", 1)
+	var hi := DB.combat_num("speed_max", 2.0) + Effects.stat(run, "speed_cap_bonus")
+	if float(res["speed"]) >= hi - 0.01 and int(res["correct"]) > 0 and Effects.stat(run, "fixed_speed") <= 0.0:
+		run.add_stat("max_speed_attacks", 1)
+	if int(res.get("gold", 0)) > 0:
+		run.add_stat("style_gold", 1)
+	run.add_stat("streak_triggers", streak_triggers)
+	run.stats["max_coins"] = maxi(int(run.stats.get("max_coins", 0)), run.coins)
 
 
 func _apply_blessing(b: Dictionary) -> void:
@@ -1005,6 +1027,14 @@ func submit() -> Dictionary:
 		extras.append({"label": "Exact lines x%d" % exact, "amount": ln_dmg * exact})
 	if mode != null:
 		extras.append_array(mode.extras())
+	var cd := Effects.stat(run, "coin_damage")
+	if cd > 0.0 and run.coins >= 10:
+		extras.append({"label": "Golden coins", "amount": cd * float(run.coins / 10)})
+	var thorns := Effects.stat(run, "thorns")
+	if thorns > 0.0 and wrong > 0:
+		var blocked := mini(wrong - forgiven, maxi(0, tolerance + attack_shield - part_unforgiven))
+		if blocked > 0:
+			extras.append({"label": "Thorns x%d" % blocked, "amount": thorns * blocked})
 	var flat := 0.0
 	for e in extras:
 		flat += float(e["amount"])
@@ -1018,6 +1048,18 @@ func submit() -> Dictionary:
 	dmg_mult *= (1.0 + fight_mult) * (1.0 + attack_damage_bonus)
 	if mode != null:
 		dmg_mult *= mode.damage_mult()
+	var calm := 0.0
+	var calm_rate := Effects.stat(run, "calm_damage")
+	if calm_rate > 0.0:
+		calm = minf(DB.combat_num("calm_cap", 0.6) + Effects.stat(run, "calm_cap"), calm_rate * attack_elapsed)
+		dmg_mult *= 1.0 + calm
+	if speed >= 2.0:
+		dmg_mult *= 1.0 + Effects.stat(run, "swift_burst")
+	dmg_mult *= 1.0 + Effects.stat(run, "hint_damage") * float(run.hints)
+	var rd := Effects.stat(run, "rounded_damage")
+	if rd > 0.0:
+		dmg_mult *= 1.0 + rd * float(run.tag_counts().size())
+	dmg_mult *= 1.0 + Effects.stat(run, "blessing_damage") * float(int(run.stats.get("blessings", 0)))
 	if intent == "brace" and not perfect:
 		dmg_mult *= 0.5
 	# Special cells: Vermilion Seals crit, Gold Leaf pays coins.
@@ -1041,7 +1083,8 @@ func submit() -> Dictionary:
 	var raw := int(round(base_f * speed * dmg_mult))
 	var armor := attack_armor()
 	var damage := maxi(0, raw - armor)
-	var blessing: Dictionary = DB.blessings.get(glyph_id, {}) if perfect and extras_enabled and not glyph_id.is_empty() else {}
+	var near := Effects.stat(run, "near_blessing") > 0.0 and wrong == 0 and total - correct <= 1
+	var blessing: Dictionary = DB.blessings.get(glyph_id, {}) if (perfect or near) and extras_enabled and not glyph_id.is_empty() else {}
 	var burn := 0
 	if str(blessing.get("effect", "")) == "burn":
 		burn = int(round(float(damage) * float(blessing.get("value", 0.25))))
@@ -1066,7 +1109,7 @@ func submit() -> Dictionary:
 		"raw": raw, "armor": mini(armor, raw), "warded": warded, "regen": 0, "lash": 0,
 		"mistake_weight": 1,
 		"glyph": glyph_id, "blessing": blessing, "burn": burn, "crit": crit, "gold": gold_coins,
-		"intent": intent, "mend": 0,
+		"intent": intent, "mend": 0, "calm": calm,
 	}
 	paused = true
 	awaiting_next = true
@@ -1088,6 +1131,7 @@ func submit() -> Dictionary:
 		penalized += over
 		res["hearts_lost"] = lost
 		res["mistake_hearts"] = lost
+		run.add_stat("hearts_lost", lost)
 		run.hearts -= lost
 		if run.hearts <= 0:
 			var ctx := {"session": self}
@@ -1102,7 +1146,20 @@ func submit() -> Dictionary:
 	if mode != null:
 		mode.after_submit(res)
 	if not blessing.is_empty():
-		_apply_blessing(blessing)
+		var times := 2 if Effects.stat(run, "double_blessing") > 0.0 else 1
+		for k in times:
+			_apply_blessing(blessing)
+		run.add_stat("blessings", 1)
+		var bc := int(Effects.stat(run, "blessing_coins"))
+		if bc > 0:
+			run.coins += bc
+			coins_gained += bc
+	if res["killed"]:
+		var hpf := int(Effects.stat(run, "heal_per_fight"))
+		if hpf > 0:
+			run.hearts = mini(run.max_hearts(), run.hearts + hpf)
+			res["healed"] = hpf
+	_track_style(res, par)
 	# A surviving enemy may regenerate, and lashes out once its patience is spent.
 	if not res["killed"] and not res["player_dead"]:
 		if intent == "mend":
@@ -1127,6 +1184,7 @@ func submit() -> Dictionary:
 				res["lash_warded"] = true
 			res["lash"] = lash
 			if lash > 0:
+				run.add_stat("hearts_lost", lash)
 				run.hearts -= lash
 				res["hearts_lost"] = int(res["hearts_lost"]) + lash
 				if run.hearts <= 0:

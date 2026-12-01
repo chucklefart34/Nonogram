@@ -4,6 +4,25 @@ extends RefCounted
 ## Every function draws from the run's seeded RNG, so a run is reproducible.
 
 ## Each step offers `count` options drawn from `pool` (no duplicates).
+## Difficulty picks the layout (combat.json difficulties[].layout) so runs
+## take ~5 min on Easy, 10-15 on Hard and 20-30 on Hardest.
+const LAYOUTS := {
+	"short": [
+		{"pool": ["puzzle"], "count": 1},
+		{"pool": ["puzzle", "elite", "event"], "count": 2},
+		{"pool": ["shop", "rest", "event"], "count": 2},
+		{"pool": ["puzzle", "elite"], "count": 2},
+		{"pool": ["boss"], "count": 1},
+	],
+	"medium": [
+		{"pool": ["puzzle"], "count": 1},
+		{"pool": ["puzzle", "elite", "event"], "count": 2},
+		{"pool": ["shop", "event", "elite", "puzzle"], "count": 3},
+		{"pool": ["puzzle", "elite"], "count": 2},
+		{"pool": ["shop", "rest"], "count": 2},
+		{"pool": ["boss"], "count": 1},
+	],
+}
 const LAYOUT := [
 	{"pool": ["puzzle"], "count": 1},
 	{"pool": ["puzzle", "elite", "event"], "count": 2},
@@ -26,8 +45,9 @@ static func begin_stage(run: RunState) -> void:
 	run.step = 0
 	run.path = []
 	run.map = []
-	for s in LAYOUT.size():
-		var spec: Dictionary = LAYOUT[s]
+	var layout: Array = LAYOUTS.get(str(DB.difficulty(run.difficulty).get("layout", "long")), LAYOUT)
+	for s in layout.size():
+		var spec: Dictionary = layout[s]
 		var pool: Array = run.shuffled(spec["pool"])
 		var opts := []
 		for i in mini(int(spec["count"]), pool.size()):
@@ -136,21 +156,21 @@ static func roll_modifiers(run: RunState, count: int, elite: bool) -> Array:
 
 
 static func _weighted_pick(run: RunState, items: Array, weights: Array) -> String:
-	var total := 0
+	var total := 0.0
 	for w in weights:
-		total += int(w)
-	if total <= 0:
+		total += float(w)
+	if total <= 0.0 or items.is_empty():
 		return ""
-	var roll := run.rand_int(1, total)
+	var roll := run.roll() * total
 	for i in items.size():
-		roll -= int(weights[i])
-		if roll <= 0:
+		roll -= float(weights[i])
+		if roll <= 0.0:
 			return str(items[i])
 	return str(items.back())
 
 
 static func pick_boss(run: RunState) -> String:
-	var stage_key := mini(run.stage, 3)
+	var stage_key := 3 if run.is_final_stage() and run.mode != "endless" else mini(run.stage, 2)
 	var pool := []
 	for id in DB.bosses:
 		var stages: Array = DB.boss(id).get("stages", [])
@@ -218,15 +238,48 @@ static func roll_relic_choices(run: RunState, count: int, tier: String) -> Array
 	return out
 
 
+## Whether an upgrade can be offered at all: Signatures need their class at
+## the signature level; Masterworks need their feat.
+static func upgrade_allowed(run: RunState, id: String) -> bool:
+	var u: Dictionary = DB.upgrade(id)
+	if u.has("class"):
+		if str(u["class"]) != run.class_id:
+			return false
+		if Game.profile == null or Game.profile.class_level(run.class_id) < int(DB.class_levels.get("signature_level", 3)):
+			return false
+	if u.has("feat"):
+		if Game.profile == null or not Game.profile.feat_done(str(u["feat"])):
+			return false
+	return true
+
+
+## True when an upgrade matches the style the player is leaning into.
+static func fits_style(run: RunState, id: String) -> bool:
+	var top := run.top_style()
+	return not top.is_empty() and (DB.upgrade(id).get("tags", []) as Array).has(top)
+
+
+## Offer weight: rarity, then nudged toward the player's playstyle and sets.
+static func upgrade_weight(run: RunState, id: String) -> float:
+	var u: Dictionary = DB.upgrade(id)
+	var w: float = float({"common": 10, "uncommon": 6, "rare": 2, "legendary": 1, "signature": 3, "masterwork": 1}.get(str(u.get("rarity", "common")), 5))
+	var sc := run.style_scores()
+	var counts := run.tag_counts()
+	var aff := 0.0
+	for t in u.get("tags", []):
+		aff = maxf(aff, 1.5 * float(sc.get(t, 0.0)) + 0.35 * minf(6.0, float(counts.get(t, 0))))
+	return w * (1.0 + aff)
+
+
 static func roll_upgrade_choices(run: RunState, count: int) -> Array:
 	var pool := []
 	var weights := []
 	for id in DB.upgrade_order:
 		var u: Dictionary = DB.upgrade(id)
-		if run.upgrade_count(id) >= int(u.get("max", 99)):
+		if run.upgrade_count(id) >= int(u.get("max", 99)) or not upgrade_allowed(run, id):
 			continue
 		pool.append(id)
-		weights.append({"common": 10, "uncommon": 6, "rare": 2, "legendary": 1}.get(str(u.get("rarity", "common")), 5))
+		weights.append(upgrade_weight(run, id))
 	var out := []
 	for i in count:
 		var id := _weighted_pick(run, pool, weights)

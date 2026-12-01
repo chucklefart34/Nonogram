@@ -71,6 +71,13 @@ static func create(p_class: String, p_mode: String, p_heat: int, p_seed: int, pr
 		r.relics.append(str(rid))
 	for uid in cb["start_upgrades"]:
 		r.add_upgrade(str(uid))
+	for uid in cls.get("start_upgrades", []):
+		r.add_upgrade(str(uid))
+	# Character level: +damage per level with this class.
+	if profile != null:
+		var lvl := profile.class_level(p_class)
+		if lvl > 1:
+			r.meta_stats["damage_mult"] = float(r.meta_stats.get("damage_mult", 0.0)) + float(DB.class_levels.get("damage_per_level", 0.03)) * (lvl - 1)
 	r.hearts = r.max_hearts()
 	return r
 
@@ -95,7 +102,85 @@ func consumable_slots() -> int:
 
 
 func stage_count() -> int:
-	return 999 if mode == "endless" else STANDARD_STAGES
+	if mode == "endless":
+		return 999
+	var d := DB.difficulty(difficulty)
+	return int(d.get("stages", STANDARD_STAGES)) if not d.is_empty() else STANDARD_STAGES
+
+
+# --- Style sets (synergies) -----------------------------------------------------
+
+## Pieces owned per style tag (upgrade copies count), plus set_bonus_all.
+func tag_counts() -> Dictionary:
+	var out := {}
+	var bonus := 0
+	for uid in upgrades:
+		var ud: Dictionary = DB.upgrade(str(uid))
+		bonus += int(float(ud.get("stats", {}).get("set_bonus_all", 0.0))) * int(upgrades[uid])
+		for t in ud.get("tags", []):
+			out[t] = int(out.get(t, 0)) + int(upgrades[uid])
+	if bonus > 0:
+		for t in DB.synergy_order():
+			if int(out.get(t, 0)) > 0:
+				out[t] = int(out[t]) + bonus
+	return out
+
+
+## Highest active tier (0, 2, 4 or 6) for a tag.
+func set_tier(tag: String, counts: Dictionary = {}) -> int:
+	var n := int((counts if not counts.is_empty() else tag_counts()).get(tag, 0))
+	var best := 0
+	for k in DB.synergy(tag).get("tiers", {}):
+		if n >= int(k):
+			best = maxi(best, int(k))
+	return best
+
+
+## Sum of a stat over every active set tier (all tiers up to the highest).
+func synergy_stat(key: String) -> float:
+	if upgrades.is_empty():
+		return 0.0
+	var counts := tag_counts()
+	var total := 0.0
+	for tag in counts:
+		var tiers: Dictionary = DB.synergy(str(tag)).get("tiers", {})
+		for k in tiers:
+			if int(counts[tag]) >= int(k):
+				total += float(tiers[k].get("stats", {}).get(key, 0.0))
+	return total
+
+
+## How strongly the player's actual play matches each style, 0..1.
+func style_scores() -> Dictionary:
+	var n := maxf(1.0, float(stats.get("style_attacks", 0)))
+	var avg_speed := float(stats.get("style_speed_sum", 0.0)) / n
+	var sc := {
+		"swift": clampf((avg_speed - 1.0) / 0.8, 0.0, 1.0),
+		"deliberate": clampf(float(stats.get("style_slow", 0)) / n, 0.0, 1.0),
+		"precise": clampf(float(stats.get("perfect_attacks", 0)) / n, 0.0, 1.0),
+		"streak": clampf(float(stats.get("streak_triggers", 0)) / n / 1.5, 0.0, 1.0),
+		"picture": clampf(float(stats.get("blessings", 0)) / n * 1.5, 0.0, 1.0),
+		"fortune": clampf(float(stats.get("style_gold", 0)) / n + float(coins) / 150.0, 0.0, 1.0),
+		"guardian": clampf(float(stats.get("mistakes", 0)) / n / 2.0, 0.0, 1.0),
+	}
+	if int(stats.get("style_attacks", 0)) < 2:
+		for k in sc:
+			sc[k] = 0.0
+	return sc
+
+
+## The player's leading style, combining how they play with what they pick.
+func top_style() -> String:
+	var sc := style_scores()
+	var counts := tag_counts()
+	var best := ""
+	var bv := 0.25
+	for t in DB.synergy_order():
+		var v := float(sc.get(t, 0.0)) + 0.15 * float(counts.get(t, 0))
+		if v > bv:
+			bv = v
+			best = str(t)
+	return best
 
 
 func stage_name() -> String:

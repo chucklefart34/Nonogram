@@ -69,7 +69,7 @@ func _grid(run: RunState, shop: Dictionary, kind: String, wide_cols: int) -> Gri
 				card = ChoiceCard.make(str(d.get("name", id)), str(d.get("desc", "")), DB.rarity_color(rar), RelicIcon.for_relic(id, 68), "%s  ·  %s" % [rar.capitalize(), "SOLD" if sold else "%d coins" % price])
 			"upgrades":
 				var u: Dictionary = DB.upgrade(id)
-				card = ChoiceCard.make(str(u.get("name", id)), str(u.get("desc", "")), UIKit.PURPLE, RelicIcon.for_upgrade(id, 68), "SOLD" if sold else "%d coins" % price)
+				card = ChoiceCard.make(str(u.get("name", id)), str(u.get("desc", "")), UIKit.PURPLE, RelicIcon.for_upgrade(id, 68), "SOLD" if sold else "%d coins  ·  %s" % [price, StyleUI.upgrade_footer(run, id)])
 			_:
 				var c: Dictionary = DB.consumable(id)
 				card = ChoiceCard.make(str(c.get("name", id)), str(c.get("desc", "")), UIKit.BLUE, RelicIcon.for_consumable(id, 68), "SOLD" if sold else "%d coins" % price)

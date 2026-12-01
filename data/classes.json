@@ -211,6 +211,57 @@
       "stats": {},
       "start_relics": [],
       "unlock": "class_survivor"
+    },
+    {
+      "id": "calligrapher",
+      "name": "The Calligrapher",
+      "color": "#2b2722",
+      "icon": "brush",
+      "unlock": "class_calligrapher",
+      "desc": "Every stroke deliberate. No speed multiplier at all: damage grows the longer you spend on each attack.",
+      "perks": [
+        "No speed multiplier (always x1)",
+        "+1.5% damage per second spent on an attack (up to +75%)",
+        "Enemies +1 patience"
+      ],
+      "base": {
+        "hearts": 5,
+        "hints": 2,
+        "coins": 10
+      },
+      "stats": {
+        "fixed_speed": 1,
+        "calm_damage": 0.015,
+        "calm_cap": 0.15,
+        "patience_bonus": 1
+      },
+      "start_relics": []
+    },
+    {
+      "id": "alchemist",
+      "name": "The Alchemist",
+      "color": "#7a3d8f",
+      "icon": "bottle",
+      "unlock": "class_alchemist",
+      "desc": "Transmutes pictures into power. Blessings are easier to claim, and every one you claim makes you permanently stronger this run.",
+      "perks": [
+        "Claim blessings with 1 missed cell",
+        "Each blessing claimed: +5% damage for the rest of the run",
+        "Starts with Curator"
+      ],
+      "base": {
+        "hearts": 5,
+        "hints": 2,
+        "coins": 10
+      },
+      "stats": {
+        "near_blessing": 1,
+        "blessing_damage": 0.05
+      },
+      "start_upgrades": [
+        "curator"
+      ],
+      "start_relics": []
     }
   ]
 }

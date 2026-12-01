@@ -9,6 +9,8 @@ const RARITY_COLORS := {
 	"uncommon": Color("#4c8a37"),
 	"rare": Color("#2f6fb0"),
 	"legendary": Color("#c2412d"),
+	"signature": Color("#7a3d8f"),
+	"masterwork": Color("#b8860b"),
 }
 const RELIC_PRICES := {"common": 32, "uncommon": 48, "rare": 70, "legendary": 110}
 const UPGRADE_PRICES := {"common": 22, "uncommon": 32, "rare": 48, "legendary": 60}
@@ -53,6 +55,9 @@ var class_tracks := {}   # class id -> Array of track defs
 var glyphs := {}         # "size" -> Array of {id, rows}
 var blessings := {}
 var modes := {}
+var synergies := {}
+var feats: Array = []
+var class_levels := {}
 
 
 func _ready() -> void:
@@ -78,6 +83,10 @@ func reload() -> void:
 	glyphs = gl.get("sizes", {})
 	blessings = gl.get("blessings", {})
 	modes = _load("res://data/modes.json")
+	synergies = _load("res://data/synergies.json")
+	var fd := _load("res://data/feats.json")
+	feats = fd.get("feats", [])
+	class_levels = fd.get("class_levels", {})
 
 
 func _index(list: Array, into: Dictionary, order: Array) -> void:
@@ -141,6 +150,21 @@ func modifier(id: String) -> Dictionary:
 ## Combat tuning value from data/combat.json.
 func combat_num(key: String, default: float) -> float:
 	return float(combat.get(key, default))
+
+
+func synergy(tag: String) -> Dictionary:
+	return synergies.get("sets", {}).get(tag, {})
+
+
+func synergy_order() -> Array:
+	return synergies.get("order", [])
+
+
+func feat(id: String) -> Dictionary:
+	for f in feats:
+		if str(f.get("id", "")) == id:
+			return f
+	return {}
 
 
 func tracks_for(class_id: String) -> Array:

@@ -58,6 +58,22 @@
       "icon": "moth"
     },
     {
+      "id": "class_calligrapher",
+      "category": "Classes",
+      "name": "The Calligrapher",
+      "cost": 100,
+      "desc": "Unlock the Calligrapher: slow, deliberate, devastating.",
+      "icon": "brush"
+    },
+    {
+      "id": "class_alchemist",
+      "category": "Classes",
+      "name": "The Alchemist",
+      "cost": 100,
+      "desc": "Unlock the Alchemist: turn hidden pictures into power.",
+      "icon": "bottle"
+    },
+    {
       "id": "relics_arcane",
       "category": "Relics",
       "name": "Arcane Collection",

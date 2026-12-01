@@ -13,7 +13,7 @@ func build() -> void:
 	head.add_child(_lumens)
 	v.add_child(head)
 	var tabs := UIKit.hbox(10)
-	for t in [["unlocks", "Unlocks"], ["classes", "Classes"], ["relics", "Relics"], ["stats", "Statistics"]]:
+	for t in [["unlocks", "Unlocks"], ["classes", "Classes"], ["feats", "Feats"], ["relics", "Relics"], ["stats", "Statistics"]]:
 		var b := UIKit.button(str(t[1]), _set_tab.bind(str(t[0])), "PrimaryButton" if _tab == t[0] else "Button", 76)
 		UIKit.expand(b)
 		tabs.add_child(b)
@@ -24,6 +24,8 @@ func build() -> void:
 			_build_unlocks(content)
 		"classes":
 			_build_classes(content)
+		"feats":
+			_build_feats(content)
 		"relics":
 			_build_relics(content)
 		"stats":
@@ -144,6 +146,37 @@ func _build_classes(content: VBoxContainer) -> void:
 			card.pressed.connect(_buy_track.bind(tid))
 			grid.add_child(card)
 		content.add_child(grid)
+
+
+func _build_feats(content: VBoxContainer) -> void:
+	var p: MetaProfile = Game.profile
+	var done := 0
+	for f in DB.feats:
+		if p.feat_done(str(f["id"])):
+			done += 1
+	content.add_child(UIKit.label("Feats unlock Masterwork upgrades: the rarest, most powerful upgrades in the game.  %d / %d completed" % [done, DB.feats.size()],
+		UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, true))
+	var grid := GridContainer.new()
+	grid.columns = 2 if wide else 1
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 12)
+	for f in DB.feats:
+		var fid := str(f["id"])
+		var mw := ""
+		for uid in DB.upgrade_order:
+			if str(DB.upgrade(uid).get("feat", "")) == fid:
+				mw = str(uid)
+		var md: Dictionary = DB.upgrade(mw)
+		var ok := p.feat_done(fid)
+		var icon := RelicIcon.for_upgrade(mw, 56) if not mw.is_empty() else RelicIcon.for_icon("star", UIKit.GOLD, 56)
+		icon.dim = not ok
+		var foot := ("Unlocked: %s" % md.get("name", mw)) if ok else ("Reward: %s" % md.get("name", mw))
+		var card := ChoiceCard.make(("✓ " if ok else "") + str(f.get("name", fid)), str(f.get("desc", "")) + ("\n" + str(md.get("desc", "")) if not md.is_empty() else ""),
+			UIKit.GREEN if ok else DB.rarity_color("masterwork"), icon, foot)
+		UIKit.expand(card)
+		card.disabled = true
+		grid.add_child(card)
+	content.add_child(grid)
 
 
 func _buy_track(id: String) -> void:

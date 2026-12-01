@@ -61,6 +61,25 @@ func build() -> void:
 		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		sc.add_child(sl)
 		lv.add_child(sc)
+	# Character XP and feats.
+	var cid := str(s.get("class_id", ""))
+	if not cid.is_empty():
+		var cd: Dictionary = DB.class_def(cid)
+		var xrow := UIKit.hbox(10)
+		xrow.add_child(RelicIcon.for_icon(str(cd.get("icon", "brush")), Color(str(cd.get("color", "#6f6553"))), 40))
+		var xt := "%s  +%d XP  ·  %s" % [cd.get("name", cid), int(s.get("class_xp", 0)), StyleUI.class_level_text(cid)]
+		if int(s.get("levels_gained", 0)) > 0:
+			xt += "\nLevel up! Now level %d." % int(s.get("class_level", 1))
+			if int(s.get("class_level", 1)) >= int(DB.class_levels.get("signature_level", 3)) and int(s.get("class_level", 1)) - int(s.get("levels_gained", 0)) < int(DB.class_levels.get("signature_level", 3)):
+				xt += " Signature upgrade unlocked!"
+		var xl := UIKit.label(xt, UIKit.FS_SMALL + 2, UIKit.PURPLE, HORIZONTAL_ALIGNMENT_LEFT, true)
+		xl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		UIKit.expand(xl)
+		xrow.add_child(xl)
+		lv.add_child(xrow)
+	for fid in s.get("feats", []):
+		var fd := DB.feat(str(fid))
+		lv.add_child(UIKit.label("Feat: %s! A new Masterwork can now appear." % fd.get("name", fid), UIKit.FS_SMALL + 2, DB.rarity_color("masterwork").darkened(0.2), HORIZONTAL_ALIGNMENT_LEFT, true))
 	cols.add_child(lp)
 	content.add_child(cols)
 
