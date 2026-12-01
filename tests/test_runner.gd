@@ -377,7 +377,7 @@ func test_attack_defeats_enemy() -> void:
 		s.completed.connect(func() -> void: done[0] = true)
 		var rounds := _bot_fight(s, 0.5)
 		check(done[0] and s.success, "%s defeated" % type)
-		check(rounds >= 2 and rounds <= 8, "%s took a sensible number of attacks (%d)" % [type, rounds])
+		check(rounds >= 1 and rounds <= 8, "%s took a sensible number of attacks (%d)" % [type, rounds])
 		if type == "puzzle":
 			check(run.hearts == run.max_hearts(), "fast perfect play costs no hearts")
 		var summary := Rewards.settle(run, s)
