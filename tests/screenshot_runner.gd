@@ -99,6 +99,7 @@ func _run() -> void:
 	await _shot("12_desktop_resumed")
 	await _mode_shots()
 	await _stats_shots()
+	await _stress_shots()
 	print("SCREENSHOTS DONE")
 	get_tree().quit(0)
 
@@ -205,3 +206,74 @@ func _stats_shots() -> void:
 	await _wait(1.4)
 	await _shot("17_menu_midnight")
 	Game.set_style("classic")
+
+
+## A huge build (dozens of upgrades and relics) at a small desktop window and
+## at phone size: every button must stay inside the window.
+func _stress_shots() -> void:
+	var ups := ["sharp_ink", "keen_eye", "swiftness", "momentum", "ink_momentum", "hot_streak", "chain_ink",
+		"head_start", "line_reader", "column_scout", "big_brush", "proofreader", "sharp_nib", "heavy_ink",
+		"perfect_strike", "gilded_cells", "combo_strike", "steady_pace", "adrenaline", "patience", "piercing_nib",
+		"drumbeat", "flash_ink", "blitz", "rapid_fire", "deep_focus", "tea_ceremony", "golden_nib", "lucky_find",
+		"keen_seal", "curator", "bulwark", "field_medic", "vitality", "mend", "focus", "study", "bargain"]
+	var relics := ["golden_pencil", "lucky_eraser", "magnifying_glass", "timekeeper", "double_ink", "piggy_bank",
+		"spare_nib", "ink_reservoir", "bookmark", "glasses", "combo_machine", "metronome", "lantern", "ledger"]
+	for sz in [Vector2i(1280, 720), Vector2i(590, 1278)]:
+		var tag := "%dx%d" % [sz.x, sz.y]
+		DisplayServer.window_set_size(sz)
+		Game.main.clear_overlays()
+		Game.new_run("apprentice", "standard", 0, "hardest")
+		for u in ups:
+			Game.run.add_upgrade(str(u))
+			Game.run.add_upgrade(str(u))
+		for r in relics:
+			if not Game.run.relics.has(r):
+				Game.run.relics.append(r)
+		Game.main.current.call("rebuild")
+		await _wait(1.0)
+		_check_fit("map " + tag)
+		await _shot("18_stress_map_" + tag)
+		var opts: Array = Game.run.map[Game.run.step]
+		var idx := 0
+		for i in opts.size():
+			if str(opts[i].get("type", "")) == "puzzle":
+				idx = i
+		Game.choose_node(idx)
+		Game.session.enemy["traits"] = ["armored", "thorny", "regenerating"]
+		Game.main.current.call("rebuild")
+		await _wait(3.8)
+		_check_fit("puzzle " + tag)
+		var s: PuzzleSession = Game.session
+		var wrong := 0
+		for i in s.puzzle.cell_count():
+			if s.puzzle.solution[i] == 1 and i % 5 != 0:
+				s.act(i, "fill")
+			elif s.puzzle.solution[i] == 0 and wrong < 2:
+				s.act(i, "fill")
+				wrong += 1
+		Game.main.current.call("_submit")
+		await _wait(1.2)
+		_check_fit("result " + tag)
+		await _shot("18_stress_result_" + tag)
+		Game.save_and_quit_to_menu()
+		await _wait(0.4)
+
+
+func _check_fit(tag: String) -> void:
+	var vp := get_viewport().get_visible_rect().grow(2.0)
+	var bad := []
+	_collect_overflow(Game.main.current, vp, bad)
+	var sc := float(Game.main.current.get("fit_scale"))
+	print("FIT %s scale=%.2f overflow=%d %s" % [tag, sc, bad.size(), ", ".join(bad)])
+
+
+func _collect_overflow(n: Node, vp: Rect2, bad: Array) -> void:
+	for c in n.get_children():
+		if c is ScrollContainer:
+			continue
+		if c is Button and (c as Button).is_visible_in_tree():
+			var r := (c as Button).get_global_rect()
+			if not vp.encloses(r):
+				var b := c as Button
+				bad.append("'%s'@%s" % [b.text if not b.text.is_empty() else b.tooltip_text, str(r)])
+		_collect_overflow(c, vp, bad)

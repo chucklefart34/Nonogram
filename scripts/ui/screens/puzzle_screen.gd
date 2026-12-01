@@ -198,12 +198,12 @@ func _build_wide(root: Control, run: RunState) -> void:
 	center.add_child(result_box)
 	h.add_child(center)
 
-	# Right: info
+	# Right: info (scrolls so long modifier/trait lists never push it off-screen)
 	var right := UIKit.panel(UIKit.PANEL, 20, 16)
 	right.custom_minimum_size.x = 400
 	UIKit.expand(right, false, true)
 	var rv := UIKit.vbox(12)
-	right.add_child(rv)
+	right.add_child(UIKit.scroll(rv))
 	rv.add_child(hud)
 	var chips := UIKit.hbox(10)
 	chips.add_child(shield_chip)
@@ -224,7 +224,6 @@ func _build_wide(root: Control, run: RunState) -> void:
 	cons_bar = HFlowContainer.new()
 	cons_bar.add_theme_constant_override("h_separation", 10)
 	rv.add_child(cons_bar)
-	rv.add_child(UIKit.spacer(true))
 	rv.add_child(UIKit.label("Left click: fill / clear   Right click: X\nDrag: paint line   Wheel: zoom\nArrows/WASD + Space/X: keyboard play\nEnter submit · Z undo · H hint · T tool · R relics · Esc pause",
 		UIKit.FS_SMALL - 2, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, true))
 	h.add_child(right)

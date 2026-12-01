@@ -8,12 +8,70 @@ var params := {}
 var wide := false
 var toasts: ToastLayer
 
+## Fit-to-window: if a screen's content needs more room than the window has,
+## the whole screen is scaled down uniformly so nothing ever falls off-page.
+const MIN_FIT_SCALE := 0.5
+var fit_scale := 1.0
+var _fit_avail := Vector2.ZERO
+var _fit_shrunk_need := Vector2.ZERO
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wide = _compute_wide(get_parent_area_size_safe())
 	_do_build()
 	resized.connect(_on_resized)
+	get_tree().process_frame.connect(_fit_check)
+
+
+## Minimum size the screen's content needs, in unscaled units.
+func content_min_size() -> Vector2:
+	var need := Vector2.ZERO
+	for c in get_children():
+		if c is Control and not (c is ToastLayer) and (c as Control).visible:
+			need = need.max((c as Control).get_combined_minimum_size())
+	return need
+
+
+func _apply_fit(s: float, avail: Vector2) -> void:
+	fit_scale = s
+	pivot_offset = Vector2.ZERO
+	scale = Vector2(s, s)
+	offset_left = 0.0
+	offset_top = 0.0
+	offset_right = avail.x / s - avail.x
+	offset_bottom = avail.y / s - avail.y
+
+
+func _fit_check() -> void:
+	if not is_inside_tree() or not is_visible_in_tree():
+		return
+	var avail := get_parent_area_size_safe()
+	if avail.x <= 1.0 or avail.y <= 1.0:
+		return
+	if not avail.is_equal_approx(_fit_avail):
+		# Window changed: start again from full size.
+		_fit_avail = avail
+		_fit_shrunk_need = Vector2.ZERO
+		if fit_scale != 1.0:
+			_apply_fit(1.0, avail)
+			return
+	var need := content_min_size()
+	if need.x <= 0.0 or need.y <= 0.0:
+		return
+	var logical := avail / fit_scale
+	var room := minf(logical.x / need.x, logical.y / need.y)
+	if room < 0.995:
+		var s := maxf(MIN_FIT_SCALE, fit_scale * room * 0.995)
+		if s < fit_scale - 0.001:
+			_fit_shrunk_need = need
+			_apply_fit(s, avail)
+	elif fit_scale < 1.0 and (need.x < _fit_shrunk_need.x * 0.97 or need.y < _fit_shrunk_need.y * 0.97):
+		# Content got smaller (e.g. a result panel closed): grow back toward 1.
+		var g := minf(1.0, fit_scale * room * 0.99)
+		if g > fit_scale + 0.01:
+			_fit_shrunk_need = need
+			_apply_fit(g, avail)
 
 
 func get_parent_area_size_safe() -> Vector2:
@@ -28,7 +86,7 @@ func _compute_wide(s: Vector2) -> bool:
 
 
 func _on_resized() -> void:
-	var w := _compute_wide(size)
+	var w := _compute_wide(get_parent_area_size_safe())
 	if w != wide:
 		wide = w
 		rebuild()
@@ -36,6 +94,9 @@ func _on_resized() -> void:
 
 func rebuild() -> void:
 	UIKit.clear(self)
+	if fit_scale != 1.0:
+		_apply_fit(1.0, get_parent_area_size_safe())
+	_fit_shrunk_need = Vector2.ZERO
 	_do_build()
 
 

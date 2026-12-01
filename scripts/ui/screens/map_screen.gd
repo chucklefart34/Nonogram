@@ -76,8 +76,9 @@ func build() -> void:
 		var v := UIKit.vbox(14)
 		root.add_child(v)
 		v.add_child(top)
+		center.add_child(_relic_panel(run, false))
+		center.add_child(_upgrade_strip(run))
 		v.add_child(UIKit.scroll(center))
-		v.add_child(_relic_panel(run, false))
 
 
 func _track(run: RunState) -> Control:
@@ -198,13 +199,39 @@ func _run_panel(run: RunState) -> Control:
 		row.add_child(l)
 		row.add_child(UIKit.label(str(s[1]), UIKit.FS_BODY, UIKit.TEXT))
 		v.add_child(row)
-	v.add_child(UIKit.spacer(true))
-	v.add_child(UIKit.label("Upgrades", UIKit.FS_BODY, UIKit.GOLD))
+	v.add_child(UIKit.label("Upgrades (%d)" % _upgrade_count(run), UIKit.FS_BODY, UIKit.GOLD))
 	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
 	for uid in run.upgrades:
 		flow.add_child(RelicIcon.for_upgrade(str(uid), 48))
 	for cid in run.consumables:
 		flow.add_child(RelicIcon.for_consumable(str(cid), 48))
+	# Scrolls on its own so a big build never pushes the page off-screen.
+	v.add_child(UIKit.scroll(flow))
+	return p
+
+
+func _upgrade_count(run: RunState) -> int:
+	var n := 0
+	for uid in run.upgrades:
+		n += int(run.upgrades[uid])
+	return n
+
+
+## Portrait: owned upgrades as a compact icon strip.
+func _upgrade_strip(run: RunState) -> Control:
+	var p := UIKit.panel(UIKit.PANEL, 20, 14)
+	var v := UIKit.vbox(8)
+	p.add_child(v)
+	v.add_child(UIKit.label("Upgrades (%d)" % _upgrade_count(run), UIKit.FS_BODY, UIKit.GOLD))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	for uid in run.upgrades:
+		flow.add_child(RelicIcon.for_upgrade(str(uid), 44))
+	if run.upgrades.is_empty():
+		flow.add_child(UIKit.label("None yet. Win fights to choose upgrades.", UIKit.FS_SMALL, UIKit.TEXT_DIM))
 	v.add_child(flow)
 	return p
 
