@@ -55,13 +55,17 @@ jobs:
 
       - name: Visual smoke test (screenshots)
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           xvfb-run -a -s "-screen 0 1700x1400x24" ~/godot/godot --path . --audio-driver Dummy \
             --resolution 590x1278 res://tests/screenshot_runner.tscn -- --print-shots > shots.log 2>&1 || true
           cat shots.log
-          cp shots.log build-shots.log
+          # Second pass at a 16:9 desktop window: huge-build layout check.
+          xvfb-run -a -s "-screen 0 1700x1400x24" ~/godot/godot --path . --audio-driver Dummy \
+            --resolution 1280x720 res://tests/screenshot_runner.tscn -- --print-shots --stress-only > shots2.log 2>&1 || true
+          cat shots2.log
+          cat shots.log shots2.log > build-shots.log
 
       - name: Upload screenshot log
         if: always()

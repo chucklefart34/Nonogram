@@ -17,6 +17,17 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	if OS.get_cmdline_user_args().has("--stress-only"):
+		var main0: Node = load("res://scenes/main.tscn").instantiate()
+		get_tree().root.add_child(main0)
+		await _wait(0.8)
+		Game.settings["seen_tutorial"] = true
+		Game.settings["seen_patience_tip"] = true
+		Game.settings["seen_loop_tip"] = true
+		await _stress_shots(true)
+		print("SCREENSHOTS DONE")
+		get_tree().quit(0)
+		return
 	Game.settings["seen_tutorial"] = true
 	Game.settings["seen_patience_tip"] = true
 	Game.settings["seen_loop_tip"] = true
@@ -210,7 +221,7 @@ func _stats_shots() -> void:
 
 ## A huge build (dozens of upgrades and relics) at a small desktop window and
 ## at phone size: every button must stay inside the window.
-func _stress_shots() -> void:
+func _stress_shots(current_only: bool = false) -> void:
 	var ups := ["sharp_ink", "keen_eye", "swiftness", "momentum", "ink_momentum", "hot_streak", "chain_ink",
 		"head_start", "line_reader", "column_scout", "big_brush", "proofreader", "sharp_nib", "heavy_ink",
 		"perfect_strike", "gilded_cells", "combo_strike", "steady_pace", "adrenaline", "patience", "piercing_nib",
@@ -218,9 +229,12 @@ func _stress_shots() -> void:
 		"keen_seal", "curator", "bulwark", "field_medic", "vitality", "mend", "focus", "study", "bargain"]
 	var relics := ["golden_pencil", "lucky_eraser", "magnifying_glass", "timekeeper", "double_ink", "piggy_bank",
 		"spare_nib", "ink_reservoir", "bookmark", "glasses", "combo_machine", "metronome", "lantern", "ledger"]
-	for sz in [Vector2i(1280, 720), Vector2i(590, 1278)]:
-		var tag := "%dx%d" % [sz.x, sz.y]
-		DisplayServer.window_set_size(sz)
+	var sizes: Array = [DisplayServer.window_get_size()] if current_only else [Vector2i(590, 1278)]
+	for sz in sizes:
+		var vps := get_viewport().get_visible_rect().size
+		var tag := "%dx%d" % [int(vps.x), int(vps.y)]
+		if not current_only:
+			DisplayServer.window_set_size(sz)
 		Game.main.clear_overlays()
 		Game.new_run("apprentice", "standard", 0, "hardest")
 		for u in ups:
@@ -264,7 +278,8 @@ func _check_fit(tag: String) -> void:
 	var bad := []
 	_collect_overflow(Game.main.current, vp, bad)
 	var sc := float(Game.main.current.get("fit_scale"))
-	print("FIT %s scale=%.2f overflow=%d %s" % [tag, sc, bad.size(), ", ".join(bad)])
+	var need: Vector2 = Game.main.current.call("content_min_size")
+	print("FIT %s scale=%.2f need=%s view=%s overflow=%d %s" % [tag, sc, str(need), str(get_viewport().get_visible_rect().size), bad.size(), ", ".join(bad)])
 
 
 func _collect_overflow(n: Node, vp: Rect2, bad: Array) -> void:
