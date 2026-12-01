@@ -29,6 +29,7 @@ var relics: Array = []
 var upgrades := {}
 var relic_state := {}
 var meta_stats := {}
+var mode_state := {}   # run-wide state for class game modes (Ink, XP, perks, Scrap...)
 var phase: String = "map"
 var current_node := {}
 var puzzle_save := {}
@@ -203,7 +204,7 @@ func to_dict() -> Dictionary:
 		"stage": stage, "step": step, "map": map, "path": path,
 		"hearts": hearts, "base_max_hearts": base_max_hearts, "coins": coins, "score": score,
 		"hints": hints, "streak": streak, "consumables": consumables, "relics": relics,
-		"upgrades": upgrades, "relic_state": relic_state, "meta_stats": meta_stats,
+		"upgrades": upgrades, "relic_state": relic_state, "meta_stats": meta_stats, "mode_state": mode_state,
 		"phase": phase, "current_node": current_node, "puzzle_save": puzzle_save,
 		"pending": pending, "stats": stats, "finished": finished, "won": won,
 		"rng_state": str(rng().state),
@@ -232,6 +233,7 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.upgrades = d.get("upgrades", {})
 	r.relic_state = d.get("relic_state", {})
 	r.meta_stats = d.get("meta_stats", {})
+	r.mode_state = d.get("mode_state", {})
 	r.phase = str(d.get("phase", "map"))
 	r.current_node = d.get("current_node", {})
 	r.puzzle_save = d.get("puzzle_save", {})

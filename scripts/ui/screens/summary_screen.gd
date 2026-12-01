@@ -54,6 +54,13 @@ func build() -> void:
 	tot.add_child(tl)
 	lv.add_child(tot)
 	lv.add_child(UIKit.label("Total: %d Lumens" % Game.profile.lumens, UIKit.FS_SMALL, UIKit.TEXT_DIM))
+	if int(s.get("scrap", 0)) > 0:
+		var sc := UIKit.hbox(10)
+		sc.add_child(RelicIcon.for_icon("gear", UIKit.GREEN, 40))
+		var sl := UIKit.label("+%d Scrap  (total %d)" % [int(s["scrap"]), Game.profile.scrap], UIKit.FS_BODY, UIKit.GREEN.darkened(0.2))
+		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sc.add_child(sl)
+		lv.add_child(sc)
 	cols.add_child(lp)
 	content.add_child(cols)
 

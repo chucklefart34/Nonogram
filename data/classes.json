@@ -148,6 +148,66 @@
         "pocket_watch"
       ],
       "icon": "dragonfly"
+    },
+    {
+      "id": "sapper",
+      "name": "The Sapper",
+      "color": "#8a5a2b",
+      "icon": "target",
+      "mode": "sapper",
+      "desc": "Minesweeper meets picross. Half the clues are hidden: dig cells to reveal how many inked cells touch them.",
+      "perks": [
+        "Dig instead of Mark X: dug cells show neighbouring ink counts, zeros flood open",
+        "Digging an inked cell is a mine: instant mistake",
+        "+0.5 damage per safe dig"
+      ],
+      "base": {
+        "hearts": 5,
+        "hints": 1,
+        "coins": 10
+      },
+      "stats": {},
+      "start_relics": []
+    },
+    {
+      "id": "tinkerer",
+      "name": "The Tinkerer",
+      "color": "#7a3d8f",
+      "icon": "gear",
+      "mode": "tinkerer",
+      "desc": "An incremental machine. Earn Ink from correct cells and build Auto-Scribes, Ledgers and Engines. Numbers go up, and so do enemies.",
+      "perks": [
+        "Correct cells earn Ink; spend it in the Workshop",
+        "Generators fill cells, drain enemies and multiply damage",
+        "Enemies grow 15% tougher every fight"
+      ],
+      "base": {
+        "hearts": 5,
+        "hints": 1,
+        "coins": 5
+      },
+      "stats": {},
+      "start_relics": []
+    },
+    {
+      "id": "survivor",
+      "name": "The Survivor",
+      "color": "#4c8a37",
+      "icon": "moth",
+      "mode": "survivor",
+      "desc": "Ink mites swarm the page. Every filled cell is a turret. Level up mid-fight and loot Scrap for your own upgrade tree.",
+      "perks": [
+        "Mites crawl to the centre; each bite is a mistake",
+        "Filled cells shoot nearby mites; kills give XP and hurt the enemy",
+        "Level-up perks each fight; Scrap buys permanent upgrades"
+      ],
+      "base": {
+        "hearts": 6,
+        "hints": 1,
+        "coins": 10
+      },
+      "stats": {},
+      "start_relics": []
     }
   ]
 }

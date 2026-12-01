@@ -11,6 +11,7 @@ var stats := {}
 var wins_by_class := {}
 var daily_best := {}
 var class_levels := {}   # class upgrade track id -> owned level
+var scrap: int = 0       # Survivor loot: buys tracks whose currency is "scrap"
 
 const STAT_KEYS := ["runs_started", "runs_won", "puzzles_solved", "perfect_puzzles", "bosses_defeated",
 	"best_score", "best_streak", "total_time", "cells_filled", "mistakes", "endless_best_stage", "lumens_earned"]
@@ -101,15 +102,27 @@ func track_cost(track_id: String) -> int:
 	return int(round(float(t.get("base_cost", 20)) * pow(float(t.get("growth", 2.0)), lvl)))
 
 
+## "lumens" or "scrap".
+func track_currency(track_id: String) -> String:
+	return str(DB.track(track_id).get("currency", "lumens"))
+
+
+func currency_amount(cur: String) -> int:
+	return scrap if cur == "scrap" else lumens
+
+
 func can_buy_track(track_id: String) -> bool:
 	var cost := track_cost(track_id)
-	return cost >= 0 and lumens >= cost
+	return cost >= 0 and currency_amount(track_currency(track_id)) >= cost
 
 
 func buy_track(track_id: String) -> bool:
 	if not can_buy_track(track_id):
 		return false
-	lumens -= track_cost(track_id)
+	if track_currency(track_id) == "scrap":
+		scrap -= track_cost(track_id)
+	else:
+		lumens -= track_cost(track_id)
 	class_levels[track_id] = track_level(track_id) + 1
 	return true
 
@@ -156,7 +169,7 @@ func to_dict() -> Dictionary:
 	return {
 		"lumens": lumens, "lifetime_lumens": lifetime_lumens, "unlocked": unlocked,
 		"discovered_relics": discovered_relics, "max_heat": max_heat, "stats": stats,
-		"wins_by_class": wins_by_class, "daily_best": daily_best, "class_levels": class_levels,
+		"wins_by_class": wins_by_class, "daily_best": daily_best, "class_levels": class_levels, "scrap": scrap,
 	}
 
 
@@ -172,6 +185,7 @@ static func from_dict(d: Dictionary) -> MetaProfile:
 		p.stats[k] = int(s[k])
 	p.wins_by_class = d.get("wins_by_class", {})
 	p.daily_best = d.get("daily_best", {})
+	p.scrap = int(d.get("scrap", 0))
 	var cl: Dictionary = d.get("class_levels", {})
 	for k in cl:
 		p.class_levels[str(k)] = int(cl[k])

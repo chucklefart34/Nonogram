@@ -160,6 +160,15 @@ func cell_rect(x: int, y: int) -> Rect2:
 	return Rect2(_grid_origin + Vector2(x, y) * _cs, Vector2(_cs, _cs))
 
 
+func cell_size() -> float:
+	return _cs
+
+
+## Board-local position of a point in cell coordinates (cell (x, y) centre = (x, y)).
+func grid_to_local(p: Vector2) -> Vector2:
+	return _grid_origin + (p + Vector2(0.5, 0.5)) * _cs
+
+
 func cell_center_global(i: int) -> Vector2:
 	var p := session.puzzle
 	return get_global_transform() * cell_rect(i % p.width, i / p.width).get_center()
@@ -233,6 +242,8 @@ func _draw() -> void:
 					var c := rr.get_center()
 					var sp := _cs * 0.12
 					draw_colored_polygon(PackedVector2Array([c + Vector2(0, -sp), c + Vector2(sp * 0.35, 0), c + Vector2(0, sp), c + Vector2(-sp * 0.35, 0)]), Color(1, 1, 1, 0.75))
+			elif st == BoardState.MARKED and session.mode != null and session.mode.draw_cell(self, i, r, st):
+				pass
 			elif st == BoardState.MARKED:
 				var mcol: Color = Color(str(session.bonus[i])) if session.bonus.has(i) else colors["mark"]
 				_draw_x(r, mcol, 0.22, maxf(1.2, _cs * (0.09 if session.bonus.has(i) else 0.07)))
@@ -277,6 +288,8 @@ func _draw() -> void:
 		draw_line(Vector2(_grid_origin.x, py), Vector2(_grid_origin.x + grid_size.x, py), bold if is_bold else thin, 2.0 if is_bold else 1.0)
 
 	_draw_clues()
+	if session.mode != null:
+		session.mode.draw_overlay(self)
 
 	# Keyboard cursor
 	if cursor.x >= 0:
@@ -393,7 +406,7 @@ func _draw_notch(at: Vector2, is_row: bool) -> void:
 # --- Animation ----------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	var dirty := false
+	var dirty := session != null and session.mode != null and session.mode.animating() and not session.paused
 	if _pressing and _pending:
 		_press_time += delta
 		if _press_time >= LONG_PRESS:

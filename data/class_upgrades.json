@@ -348,6 +348,199 @@
         },
         "desc": "+1 max heart per level."
       }
+    ],
+    "sapper": [
+      {
+        "id": "sap_shield",
+        "name": "Steady Spade",
+        "icon": "shield",
+        "max": 2,
+        "base_cost": 50,
+        "growth": 2.2,
+        "per_level": {
+          "stats": {
+            "mistake_tolerance": 1
+          }
+        },
+        "desc": "+1 free mistake per attack per level."
+      },
+      {
+        "id": "sap_veins",
+        "name": "Rich Veins",
+        "icon": "gem",
+        "max": 5,
+        "base_cost": 25,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "sapper_dig_damage": 0.25
+          }
+        },
+        "desc": "+0.25 damage per safe dig per level."
+      },
+      {
+        "id": "sap_open",
+        "name": "Keen Ears",
+        "icon": "eye",
+        "max": 2,
+        "base_cost": 40,
+        "growth": 2.0,
+        "per_level": {
+          "stats": {
+            "sapper_openings": 1
+          }
+        },
+        "desc": "Each attack starts with 1 more opening dug for you."
+      },
+      {
+        "id": "sap_coins",
+        "name": "Prospector",
+        "icon": "coin",
+        "max": 5,
+        "base_cost": 15,
+        "growth": 1.7,
+        "per_level": {
+          "base": {
+            "coins": 5
+          }
+        },
+        "desc": "+5 starting coins per level."
+      }
+    ],
+    "tinkerer": [
+      {
+        "id": "tink_ink",
+        "name": "Stockpile",
+        "icon": "inkwell",
+        "max": 5,
+        "base_cost": 20,
+        "growth": 1.7,
+        "per_level": {
+          "stats": {
+            "tink_start_ink": 15
+          }
+        },
+        "desc": "Start each run with +15 Ink per level."
+      },
+      {
+        "id": "tink_discount",
+        "name": "Efficient Tools",
+        "icon": "gear",
+        "max": 5,
+        "base_cost": 30,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "tink_discount": 0.05
+          }
+        },
+        "desc": "Workshop costs -5% per level."
+      },
+      {
+        "id": "tink_ledger",
+        "name": "Overclock",
+        "icon": "watch",
+        "max": 5,
+        "base_cost": 30,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "tink_ledger": 0.2
+          }
+        },
+        "desc": "Ledger drain +20% per level."
+      },
+      {
+        "id": "tink_heart",
+        "name": "Spare Parts",
+        "icon": "heart",
+        "max": 2,
+        "base_cost": 50,
+        "growth": 2.2,
+        "per_level": {
+          "base": {
+            "hearts": 1
+          }
+        },
+        "desc": "+1 max heart per level."
+      }
+    ],
+    "survivor": [
+      {
+        "id": "surv_damage",
+        "name": "Hardened Nibs",
+        "icon": "sword",
+        "currency": "scrap",
+        "max": 5,
+        "base_cost": 4,
+        "growth": 1.7,
+        "per_level": {
+          "stats": {
+            "surv_damage": 0.15
+          }
+        },
+        "desc": "Turret damage +15% per level."
+      },
+      {
+        "id": "surv_rate",
+        "name": "Rapid Quills",
+        "icon": "bolt",
+        "currency": "scrap",
+        "max": 5,
+        "base_cost": 4,
+        "growth": 1.7,
+        "per_level": {
+          "stats": {
+            "surv_rate": 0.1
+          }
+        },
+        "desc": "Turrets fire 10% faster per level."
+      },
+      {
+        "id": "surv_range",
+        "name": "Long Sight",
+        "icon": "eye",
+        "currency": "scrap",
+        "max": 3,
+        "base_cost": 6,
+        "growth": 1.9,
+        "per_level": {
+          "stats": {
+            "surv_range": 0.25
+          }
+        },
+        "desc": "Turret range +0.25 cells per level."
+      },
+      {
+        "id": "surv_magnet",
+        "name": "Scrap Magnet",
+        "icon": "pouch",
+        "currency": "scrap",
+        "max": 5,
+        "base_cost": 5,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "surv_scrap": 0.02
+          }
+        },
+        "desc": "+2% Scrap drop chance per level."
+      },
+      {
+        "id": "surv_hide",
+        "name": "Thick Hide",
+        "icon": "shield",
+        "currency": "scrap",
+        "max": 3,
+        "base_cost": 8,
+        "growth": 2.0,
+        "per_level": {
+          "stats": {
+            "surv_bites": 1
+          }
+        },
+        "desc": "+1 free bite per attack per level."
+      }
     ]
   }
 }

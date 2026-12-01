@@ -105,7 +105,10 @@ func _build_classes(content: VBoxContainer) -> void:
 		name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		UIKit.expand(name_l)
 		head.add_child(name_l)
-		var ml := UIKit.label("Mastery %d / %d" % [m.x, m.y] if available else "Locked", UIKit.FS_SMALL, UIKit.GOLD if available else UIKit.TEXT_DIM)
+		var mtxt := "Mastery %d / %d" % [m.x, m.y] if available else "Locked"
+		if str(cid) == "survivor":
+			mtxt += "  ·  %d Scrap" % p.scrap
+		var ml := UIKit.label(mtxt, UIKit.FS_SMALL, UIKit.GOLD if available else UIKit.TEXT_DIM)
 		ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		head.add_child(ml)
 		content.add_child(head)
@@ -127,8 +130,9 @@ func _build_classes(content: VBoxContainer) -> void:
 				foot = "Maxed"
 				fcol = UIKit.GREEN
 			else:
-				foot = "Level %d  ·  %d Lumens" % [lvl + 1, cost]
-				fcol = UIKit.GOLD if p.lumens >= cost else UIKit.PURPLE
+				var cur := p.track_currency(tid)
+				foot = "Level %d  ·  %d %s" % [lvl + 1, cost, "Scrap" if cur == "scrap" else "Lumens"]
+				fcol = UIKit.GOLD if p.can_buy_track(tid) else UIKit.PURPLE
 			var pips := ""
 			for k in mx:
 				pips += "●" if k < lvl else "○"
@@ -136,7 +140,7 @@ func _build_classes(content: VBoxContainer) -> void:
 			icon.dim = lvl == 0
 			var card := ChoiceCard.make("%s   %s" % [t.get("name", tid), pips], str(t.get("desc", "")), fcol, icon, foot)
 			UIKit.expand(card)
-			card.disabled = not available or cost < 0 or p.lumens < cost
+			card.disabled = not available or cost < 0 or not p.can_buy_track(tid)
 			card.pressed.connect(_buy_track.bind(tid))
 			grid.add_child(card)
 		content.add_child(grid)

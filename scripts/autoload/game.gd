@@ -413,6 +413,9 @@ func end_run(won: bool, abandoned: bool = false) -> void:
 	profile.lumens += total
 	profile.lifetime_lumens += total
 	profile.add_stat("lumens_earned", total)
+	# Survivor loot is banked whether the run was won or lost.
+	var scrap := int(run.mode_state.get("survivor", {}).get("scrap", 0))
+	profile.scrap += scrap
 	if won:
 		profile.add_stat("runs_won", 1)
 		profile.wins_by_class[run.class_id] = int(profile.wins_by_class.get(run.class_id, 0)) + 1
@@ -432,7 +435,7 @@ func end_run(won: bool, abandoned: bool = false) -> void:
 		"won": won, "abandoned": abandoned, "mode": run.mode, "class_id": run.class_id, "heat": run.heat,
 		"stage": run.stage, "stage_name": run.stage_name(), "score": run.score, "coins": run.coins,
 		"relics": run.relics.duplicate(), "stats": run.stats.duplicate(), "lumens": total,
-		"lumen_lines": lines, "new_daily_best": new_daily_best,
+		"lumen_lines": lines, "new_daily_best": new_daily_best, "scrap": scrap,
 	}
 	Saves.clear_run()
 	save_profile()

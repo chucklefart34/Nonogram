@@ -97,6 +97,7 @@ func _run() -> void:
 	Game.continue_run()
 	await _wait(0.6)
 	await _shot("12_desktop_resumed")
+	await _mode_shots()
 	print("SCREENSHOTS DONE")
 	get_tree().quit(0)
 
@@ -122,3 +123,31 @@ func _shot(name: String) -> void:
 			print(b64.substr(i, 3000))
 			i += 3000
 		print("SHOT_END ", name)
+
+
+func _mode_shots() -> void:
+	DisplayServer.window_set_size(Vector2i(590, 1278))
+	for cid in ["sapper", "tinkerer", "survivor"]:
+		Game.main.clear_overlays()
+		Game.new_run(cid, "standard", 0, "hardest")
+		await _wait(0.4)
+		Game.choose_node(0)
+		await _wait(3.8)
+		var s: PuzzleSession = Game.session
+		if cid == "tinkerer":
+			(s.mode as TinkererMode).state()["ink"] = 400.0
+			(s.mode as TinkererMode).buy("ledger")
+			(s.mode as TinkererMode).buy("quill")
+		if cid == "survivor":
+			var n := 0
+			for i in s.puzzle.cell_count():
+				if s.puzzle.solution[i] == 1 and n < 8:
+					s.act(i, "fill")
+					n += 1
+			await _wait(4.0)
+		await _shot("13_mode_%s" % cid)
+		if cid == "tinkerer":
+			Game.main.current.call("_open_workshop")
+			await _wait(0.5)
+			await _shot("14_workshop")
+			Game.main.clear_overlays()

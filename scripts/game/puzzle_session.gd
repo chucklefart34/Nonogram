@@ -21,6 +21,8 @@ signal time_up
 ## Cells placed for free by an upgrade (filled or X), drawn in its color.
 signal bonus_placed(indices: Array, color: String, label: String)
 signal failed
+## Class modes report events to the UI (e.g. "level_up").
+signal mode_event(kind: String, data: Dictionary)
 
 enum Result { NONE, CHANGED, MISTAKE, BLOCKED }
 
@@ -79,6 +81,7 @@ var streak_forgives := 0   # wrong fills forgiven for the streak this attack
 # Pictures, intents and special cells (attack mode).
 var extras_enabled := true # tests turn this off for exact-number checks
 var coins_gained := 0      # coins from Gold Leaf and blessings this encounter
+var mode: ClassMode = null # class game mode (Sapper, Tinkerer, Survivor) or null
 var glyph_id := ""         # hidden picture of the current puzzle ("" = random)
 var last_glyph := ""
 var special := {}          # cell index -> "gold" | "seal"
@@ -109,6 +112,8 @@ func start(p_run: RunState, p_node: Dictionary) -> void:
 	trickster_timer = trickster_interval
 	if attack_mode:
 		parts = 1
+	if attack_mode:
+		mode = ClassMode.create(str(DB.class_def(run.class_id).get("mode", "")), self)
 	_load_part(0)
 	if attack_mode:
 		_setup_enemy()
@@ -335,6 +340,10 @@ func act(i: int, action: String) -> int:
 	if board.is_locked(i):
 		return Result.BLOCKED
 	var c := board.get_cell(i)
+	if mode != null and attack_mode:
+		var mr := mode.act(i, action)
+		if mr >= 0:
+			return mr
 	match action:
 		"fill":
 			if c != BoardState.UNKNOWN:
@@ -673,6 +682,10 @@ func tick(delta: float) -> void:
 	elapsed += delta
 	attack_elapsed += delta
 	run.add_stat("time", delta)
+	if mode != null and attack_mode and not awaiting_next:
+		mode.tick(delta)
+		if finished:
+			return
 	if time_limit > 0.0:
 		time_left -= delta
 		if attack_mode and time_left <= 0.0:
@@ -731,6 +744,8 @@ func _setup_enemy() -> void:
 	var expected := float(puzzle.filled_count())
 	var mult := float(DB.combat_for("hp_attacks", type, 1.3))
 	mult *= float(DB.difficulty(run.difficulty).get("hp_mult", 1.0)) if not run.difficulty.is_empty() else 1.0
+	if mode != null:
+		mult *= mode.hp_mult()
 	var hp := int(ceil(expected * mult * (1.0 + DB.combat_num("hp_per_stage", 0.08) * float(run.stage))))
 	var name := ""
 	if is_boss():
@@ -832,6 +847,8 @@ func _begin_attack() -> void:
 	next_damage = 0.0
 	intent = ""
 	special = {}
+	if mode != null:
+		mode.begin_attack()
 	if not extras_enabled:
 		return
 	_roll_intent()
@@ -921,6 +938,24 @@ func _apply_blessing(b: Dictionary) -> void:
 	resources_changed.emit()
 
 
+## An immediate mistake from a class mode (a mine, a mite bite...).
+func mode_mistake(i: int, label: String) -> void:
+	if finished:
+		return
+	mistakes += 1
+	unforgiven += 1
+	part_unforgiven += 1
+	run.add_stat("mistakes", 1)
+	var pen := part_unforgiven > tolerance + attack_shield
+	mistake_made.emit(i, pen, false)
+	if pen:
+		penalized += 1
+		lose_hearts(heart_cost, label)
+	else:
+		toast.emit("%s Shield -1" % label, "info")
+		resources_changed.emit()
+
+
 func enemy_alive() -> bool:
 	return int(enemy.get("hp", 0)) > 0
 
@@ -968,6 +1003,8 @@ func submit() -> Dictionary:
 	var ln_dmg := Effects.stat(run, "line_damage")
 	if ln_dmg > 0.0 and exact > 0:
 		extras.append({"label": "Exact lines x%d" % exact, "amount": ln_dmg * exact})
+	if mode != null:
+		extras.append_array(mode.extras())
 	var flat := 0.0
 	for e in extras:
 		flat += float(e["amount"])
@@ -979,6 +1016,8 @@ func submit() -> Dictionary:
 		dmg_mult *= 1.0 + Effects.stat(run, "perfect_damage_mult")
 	dmg_mult *= 1.0 + Effects.stat(run, "fight_momentum") * float(attack_no)
 	dmg_mult *= (1.0 + fight_mult) * (1.0 + attack_damage_bonus)
+	if mode != null:
+		dmg_mult *= mode.damage_mult()
 	if intent == "brace" and not perfect:
 		dmg_mult *= 0.5
 	# Special cells: Vermilion Seals crit, Gold Leaf pays coins.
@@ -1060,6 +1099,8 @@ func submit() -> Dictionary:
 			res["player_dead"] = true
 	if wrong > 0:
 		Effects.fire(run, "mistake", {"session": self})
+	if mode != null:
+		mode.after_submit(res)
 	if not blessing.is_empty():
 		_apply_blessing(blessing)
 	# A surviving enemy may regenerate, and lashes out once its patience is spent.
@@ -1378,6 +1419,7 @@ func to_save() -> Dictionary:
 		"intent": intent, "fight_mult": fight_mult, "next_damage": next_damage, "next_shield": next_shield,
 		"next_cells": next_cells, "next_floor": next_floor, "attack_shield": attack_shield,
 		"attack_floor": attack_floor, "attack_damage_bonus": attack_damage_bonus,
+		"mode": mode.to_save() if mode != null else {},
 	}
 
 
@@ -1449,6 +1491,10 @@ func resume(p_run: RunState, p_node: Dictionary, s: Dictionary) -> void:
 	attack_shield = int(s.get("attack_shield", 0))
 	attack_floor = float(s.get("attack_floor", 0.0))
 	attack_damage_bonus = float(s.get("attack_damage_bonus", 0.0))
+	if attack_mode:
+		mode = ClassMode.create(str(DB.class_def(run.class_id).get("mode", "")), self)
+		if mode != null:
+			mode.load_save(s.get("mode", {}))
 	if attack_mode and enemy.is_empty():
 		_setup_enemy()
 	rng.seed = int(node.get("seed", 1)) + 7

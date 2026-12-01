@@ -30,6 +30,8 @@ var toolbar_box: Control
 var result_box: VBoxContainer
 var _countdown := -1.0
 var trait_row: HFlowContainer
+var mode_label: Label
+var mode_bar: EnemyBar
 var patience_label: Label
 var _last_count := -1
 
@@ -50,6 +52,7 @@ func _ready() -> void:
 	session.failed.connect(_on_failed)
 	session.time_up.connect(_on_time_up)
 	session.bonus_placed.connect(_on_bonus_placed)
+	session.mode_event.connect(_on_mode_event)
 	if session.attack_mode and not session.awaiting_next and not session.finished:
 		_start_countdown()
 	super()
@@ -63,7 +66,8 @@ func _exit_tree() -> void:
 			[session.line_completed, _on_line], [session.toast, _on_toast], [session.hint_shown, _on_hint],
 			[session.cells_unlocked, _on_unlocked], [session.part_completed, _on_part_completed],
 			[session.completed, _on_completed], [session.failed, _on_failed],
-			[session.time_up, _on_time_up], [session.bonus_placed, _on_bonus_placed]]:
+			[session.time_up, _on_time_up], [session.bonus_placed, _on_bonus_placed],
+			[session.mode_event, _on_mode_event]]:
 		var sig: Signal = pair[0]
 		var cb: Callable = pair[1]
 		if sig.is_connected(cb):
@@ -128,6 +132,9 @@ func _build_portrait(root: Control, _run: RunState) -> void:
 	top.add_child(_pause_button())
 	v.add_child(top)
 	v.add_child(_enemy_panel())
+	var mp := _mode_panel()
+	if mp != null:
+		v.add_child(mp)
 	var mods := _modifier_row()
 	if mods != null:
 		v.add_child(mods)
@@ -177,6 +184,9 @@ func _build_wide(root: Control, run: RunState) -> void:
 	info.add_child(ep)
 	info.add_child(_pause_button())
 	center.add_child(info)
+	var mp := _mode_panel()
+	if mp != null:
+		center.add_child(mp)
 	center.add_child(board_stack)
 	toolbar_box = UIKit.hbox(10)
 	var tb := _toolbar(false)
@@ -313,6 +323,7 @@ func _process(delta: float) -> void:
 			_tick_countdown(delta)
 	elif not Game.main.has_overlay():
 		session.tick(delta)
+	_update_mode_panel()
 	if timer_chip != null:
 		if session.time_limit > 0.0:
 			timer_chip.visible = true
@@ -359,7 +370,8 @@ func _update_tool_btn() -> void:
 	if tool_btn == null:
 		return
 	UIKit.clear(tool_btn)
-	tool_btn.text = "     Fill" if board.tool == "fill" else "     Mark X"
+	var mlabel := session.mode.mark_label() if session.mode != null else "Mark X"
+	tool_btn.text = "     Fill" if board.tool == "fill" else "     " + mlabel
 	var ic := GameIcon.make("fill" if board.tool == "fill" else "mark", 30, UIKit.INK if board.tool == "fill" else UIKit.TEXT)
 	ic.position = Vector2(22, (tool_btn.custom_minimum_size.y - 30.0) / 2.0)
 	tool_btn.add_child(ic)
@@ -463,7 +475,7 @@ func _on_mistake(index: int, penalized: bool, forgiven: bool) -> void:
 	AudioManager.play("mistake", 1.0, -2.0)
 	Haptics.error()
 	if board != null and toasts != null:
-		var pos := board.cell_center_global(index) - get_global_rect().position
+		var pos := (board.cell_center_global(index) if index >= 0 else board.get_global_rect().get_center()) - get_global_rect().position
 		if forgiven:
 			toasts.float_text("Forgiven", pos, UIKit.GREEN, UIKit.FS_BODY)
 		elif not penalized:
@@ -796,6 +808,14 @@ func _show_result(res: Dictionary, animate: bool) -> void:
 	v.add_child(UIKit.label("%s  (par %s)" % [UIKit.format_time(float(res["time"])), UIKit.format_time(float(res["par"]))],
 		UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	var bits2 := []
+	if res.has("ink"):
+		bits2.append("+%s Ink" % TinkererMode.fmt(float(res["ink"])))
+	if int(res.get("drained", 0)) > 0:
+		bits2.append("Ledgers drained %s" % TinkererMode.fmt(float(res["drained"])))
+	if res.has("kills"):
+		bits2.append("%d mites slain (-%d HP)" % [int(res["kills"]), int(res.get("kill_damage", 0))])
+	if int(res.get("bites", 0)) > 0:
+		bits2.append("%d bites" % int(res["bites"]))
 	if float(res.get("crit", 1.0)) > 1.0:
 		bits2.append("Seal crit x%.1f" % float(res["crit"]))
 	if int(res.get("gold", 0)) > 0:
@@ -905,3 +925,129 @@ func _on_bonus_placed(indices: Array, color: String, label: String) -> void:
 	toasts.float_text("+%s" % label if indices.size() == 1 else "+%d %s" % [indices.size(), label], pos, c.darkened(0.2), UIKit.FS_BODY)
 	AudioManager.play("coin", 1.1, -4.0)
 	Haptics.medium()
+
+
+# --- Class modes -----------------------------------------------------------------
+
+func _mode_panel() -> Control:
+	var m := session.mode
+	if m == null:
+		mode_label = null
+		mode_bar = null
+		return null
+	var p := UIKit.panel(UIKit.PANEL_HI, 16, 10)
+	var row := UIKit.hbox(10)
+	p.add_child(row)
+	var cd: Dictionary = DB.class_def(session.run.class_id)
+	var col := Color(str(cd.get("color", "#6f6553")))
+	row.add_child(RelicIcon.for_icon(str(cd.get("icon", "grid")), col, 40))
+	var mid := UIKit.vbox(4)
+	UIKit.expand(mid)
+	mode_label = UIKit.label("", UIKit.FS_SMALL, col.darkened(0.3), HORIZONTAL_ALIGNMENT_LEFT, true)
+	mid.add_child(mode_label)
+	mode_bar = null
+	if m is SurvivorMode:
+		mode_bar = EnemyBar.new()
+		mode_bar.custom_minimum_size = Vector2(0, 22)
+		var st: Dictionary = m.state()
+		mode_bar.setup(int(st.get("xp", 0)), (m as SurvivorMode).xp_needed(), UIKit.GREEN)
+		mid.add_child(mode_bar)
+	row.add_child(mid)
+	if m is TinkererMode:
+		var wb := UIKit.button("Workshop", _open_workshop, "GoldButton", 64)
+		wb.focus_mode = Control.FOCUS_NONE
+		row.add_child(wb)
+	_update_mode_panel()
+	return p
+
+
+func _update_mode_panel() -> void:
+	if mode_label == null or session == null or session.mode == null:
+		return
+	var m := session.mode
+	var txt := ""
+	if m is SapperMode:
+		var sm := m as SapperMode
+		txt = "Dig to reveal ink counts.  Safe digs: %d  ·  Mines hit: %d" % [sm.dug, sm.booms]
+	elif m is TinkererMode:
+		var tm := m as TinkererMode
+		txt = "Ink %s   (+%s/cell" % [TinkererMode.fmt(tm.ink()), TinkererMode.fmt(tm.ink_per_cell())]
+		if tm.ink_per_sec() > 0.0:
+			txt += ", +%s/s" % str(snappedf(tm.ink_per_sec(), 0.1))
+		txt += ")"
+		if tm.drain_per_sec() > 0.0:
+			txt += "\nLedgers drain %s HP/s" % str(snappedf(tm.drain_per_sec(), 0.1))
+		if tm.scribe_interval() > 0.0:
+			txt += "   ·   Auto-Scribe every %ss" % str(snappedf(tm.scribe_interval(), 0.1))
+	elif m is SurvivorMode:
+		var sv := m as SurvivorMode
+		var st: Dictionary = sv.state()
+		txt = "Level %d   ·   %d mites on the page   ·   Kills %d   ·   Scrap %d" % [int(st.get("level", 1)), sv.mobs.size(), int(st.get("kills", 0)), int(st.get("scrap", 0))]
+		if mode_bar != null:
+			mode_bar.max_hp = sv.xp_needed()
+			mode_bar.set_hp(int(st.get("xp", 0)))
+	if mode_label.text != txt:
+		mode_label.text = txt
+
+
+func _on_mode_event(kind: String, _data: Dictionary) -> void:
+	if kind == "level_up" and session.mode is SurvivorMode:
+		AudioManager.play("reward")
+		Haptics.success()
+		_show_perk_choice.call_deferred()
+
+
+func _show_perk_choice() -> void:
+	var sv := session.mode as SurvivorMode
+	if sv == null or sv.pending_levels <= 0 or session.finished:
+		return
+	var choices := sv.perk_choices()
+	if choices.is_empty():
+		sv.pending_levels = 0
+		return
+	var ov := Overlay.create("Level %d!  Choose a perk" % int(sv.state().get("level", 1)), false, 760, false)
+	for d in choices:
+		var pid := str(d["id"])
+		var lvl := sv.perk(pid)
+		var card := ChoiceCard.make("%s%s" % [d.get("name", pid), "  (Lv %d)" % (lvl + 1) if lvl > 0 else ""], str(d.get("desc", "")),
+			UIKit.GREEN, RelicIcon.for_icon(str(d.get("icon", "star")), UIKit.GREEN, 56), "")
+		card.pressed.connect(func() -> void:
+			sv.take_perk(pid)
+			ov.close()
+			AudioManager.play("unlock")
+			if sv.pending_levels > 0:
+				_show_perk_choice.call_deferred())
+		ov.body.add_child(card)
+	Game.main.push_overlay(ov)
+
+
+func _open_workshop() -> void:
+	var tm := session.mode as TinkererMode
+	if tm == null:
+		return
+	var ov := Overlay.create("Workshop", true, 820, false)
+	var ink_l := UIKit.label("", UIKit.FS_LARGE, UIKit.PURPLE, HORIZONTAL_ALIGNMENT_CENTER)
+	ov.body.add_child(ink_l)
+	var list := UIKit.vbox(10)
+	ov.body.add_child(list)
+	var rebuild_list := func(self_ref: Callable) -> void:
+		ink_l.text = "Ink: %s" % TinkererMode.fmt(tm.ink())
+		UIKit.clear(list)
+		for g in tm.generators():
+			var gid := str(g["id"])
+			var lvl := tm.level(gid)
+			var c := tm.cost(gid)
+			var col := Color(str(g.get("color", "#6f6553")))
+			var card := ChoiceCard.make("%s   Lv %d" % [g.get("name", gid), lvl], str(g.get("desc", "")), UIKit.GOLD if tm.can_buy(gid) else UIKit.TEXT_DIM,
+				RelicIcon.for_icon(str(g.get("icon", "gear")), col, 52, true), "Buy: %s Ink" % TinkererMode.fmt(c))
+			card.disabled = not tm.can_buy(gid)
+			card.pressed.connect(func() -> void:
+				if tm.buy(gid):
+					AudioManager.play("buy")
+					Haptics.light()
+					self_ref.call(self_ref)
+					_refresh())
+			list.add_child(card)
+	rebuild_list.call(rebuild_list)
+	ov.body.add_child(UIKit.button("Back to work", ov.close, "PrimaryButton"))
+	Game.main.push_overlay(ov)

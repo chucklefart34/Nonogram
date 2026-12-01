@@ -52,6 +52,7 @@ var combat := {}
 var class_tracks := {}   # class id -> Array of track defs
 var glyphs := {}         # "size" -> Array of {id, rows}
 var blessings := {}
+var modes := {}
 
 
 func _ready() -> void:
@@ -76,6 +77,7 @@ func reload() -> void:
 	var gl := _load("res://data/glyphs.json")
 	glyphs = gl.get("sizes", {})
 	blessings = gl.get("blessings", {})
+	modes = _load("res://data/modes.json")
 
 
 func _index(list: Array, into: Dictionary, order: Array) -> void:

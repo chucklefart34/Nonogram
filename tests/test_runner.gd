@@ -45,6 +45,10 @@ func _ready() -> void:
 		"test_intents",
 		"test_special_cells",
 		"test_purist_random_boards",
+		"test_sapper_mode",
+		"test_tinkerer_mode",
+		"test_survivor_mode",
+		"test_mode_classes_full_runs",
 	]
 	for t in tests:
 		_current = t
@@ -1029,3 +1033,184 @@ func test_purist_random_boards() -> void:
 	var s2 := PuzzleSession.new()
 	s2.start(ap, _node(5, 5))
 	check(not s2.glyph_id.is_empty(), "other classes still get pictures")
+
+
+# --- Class modes -------------------------------------------------------------------
+
+func _mode_session(class_id: String, size: int = 5, type: String = "puzzle") -> PuzzleSession:
+	var p := MetaProfile.new()
+	var run := RunState.create(class_id, "standard", 0, 4242, p)
+	run.difficulty = "hard"
+	run.hearts = 99
+	var s := _quiet_session()
+	s.start(run, _node(size, size, [], type))
+	return s
+
+
+func test_sapper_mode() -> void:
+	var s := _mode_session("sapper", 6)
+	check(s.mode is SapperMode, "Sapper mode active")
+	var sm := s.mode as SapperMode
+	check(s._hidden_count() > 0, "Sapper hides clues (%d)" % s._hidden_count())
+	check(sm.dug > 0 and not sm.counts.is_empty(), "an opening is dug for you")
+	for k in sm.counts:
+		check(s.puzzle.solution[int(k)] == 0, "dug cells are always safe")
+		check(int(sm.counts[k]) == sm.adjacent(int(k)), "dug cell shows its neighbour count")
+	var safe := -1
+	var mine := -1
+	for i in s.puzzle.cell_count():
+		if s.board.cells[i] != BoardState.UNKNOWN or s.board.is_locked(i):
+			continue
+		if s.puzzle.solution[i] == 0 and safe < 0:
+			safe = i
+		elif s.puzzle.solution[i] == 1 and mine < 0:
+			mine = i
+	if safe >= 0:
+		check(s.act(safe, "mark") == PuzzleSession.Result.CHANGED and sm.counts.has(safe), "digging a safe cell reveals a number")
+		check(s.act(safe, "unmark") == PuzzleSession.Result.NONE, "dug cells stay dug")
+	var m0 := s.mistakes
+	if mine >= 0:
+		check(s.act(mine, "mark") == PuzzleSession.Result.MISTAKE and s.mistakes == m0 + 1, "digging ink is a mine")
+		check(s.board.cells[mine] == BoardState.ERROR, "mine is shown")
+	var ex := sm.extras()
+	check(ex.size() == 1 and float(ex[0]["amount"]) > 0.0, "safe digs add damage")
+
+
+func test_tinkerer_mode() -> void:
+	var s := _mode_session("tinkerer", 5)
+	check(s.mode is TinkererMode, "Tinkerer mode active")
+	var tm := s.mode as TinkererMode
+	var ink0 := tm.ink()
+	s.enemy["hp"] = 99999
+	s.enemy["max_hp"] = 99999
+	var correct := 0
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1:
+			s.act(i, "fill")
+			correct += 1
+	s.attack_elapsed = s.attack_par()
+	var res := s.submit()
+	check(is_equal_approx(tm.ink(), ink0 + correct), "correct cells earn Ink (%s)" % str(tm.ink()))
+	check(int(res["ink"]) == correct, "result reports Ink")
+	tm.state()["ink"] = 100000.0
+	var c0 := tm.cost("well")
+	check(tm.buy("well") and tm.level("well") == 1, "buy a generator")
+	check(tm.cost("well") > c0, "generator costs grow")
+	check(is_equal_approx(tm.ink_per_cell(), 2.0), "Inkwell raises Ink per cell")
+	for k in 3:
+		tm.buy("ledger")
+		tm.buy("quill")
+		tm.buy("engine")
+	check(is_equal_approx(tm.damage_mult(), pow(1.2, 3)), "Engines multiply damage")
+	s.run.hearts = 99
+	s.conclude_attack()
+	s.paused = false
+	s.enemy["hp"] = 50
+	var filled0 := 0
+	for i in s.board.cells.size():
+		if s.board.cells[i] == BoardState.FILLED:
+			filled0 += 1
+	for k in 100:
+		s.tick(0.1)
+	check(int(s.enemy["hp"]) < 50 and int(s.enemy["hp"]) >= 1, "Ledgers drain HP but never finish the enemy (%d)" % int(s.enemy["hp"]))
+	var filled1 := 0
+	for i in s.board.cells.size():
+		if s.board.cells[i] == BoardState.FILLED:
+			filled1 += 1
+	check(filled1 > filled0, "Auto-Scribes fill cells")
+	var w0 := int(tm.state().get("wins", 0))
+	var hpm := tm.hp_mult()
+	tm.state()["wins"] = w0 + 1
+	check(tm.hp_mult() > hpm, "enemies grow tougher after wins")
+	check(TinkererMode.fmt(1234.0) == "1.2K" and TinkererMode.fmt(5.0) == "5", "big number formatting")
+
+
+func test_survivor_mode() -> void:
+	var s := _mode_session("survivor", 6)
+	check(s.mode is SurvivorMode, "Survivor mode active")
+	var sv := s.mode as SurvivorMode
+	s.enemy["hp"] = 99999
+	s.enemy["max_hp"] = 99999
+	s.paused = false
+	var m0 := s.mistakes
+	for k in 120:
+		s.tick(0.1)
+	check(sv.bites > 0 and s.mistakes > m0, "undefended mites bite (%d)" % sv.bites)
+	# Defend: fill every solution cell, then let the turrets work.
+	var s2 := _mode_session("survivor", 6)
+	var sv2 := s2.mode as SurvivorMode
+	s2.enemy["hp"] = 99999
+	s2.enemy["max_hp"] = 99999
+	s2.paused = false
+	for i in s2.puzzle.cell_count():
+		if s2.puzzle.solution[i] == 1:
+			s2.act(i, "fill")
+	var events := []
+	s2.mode_event.connect(func(kind: String, _d: Dictionary) -> void: events.append(kind))
+	for k in 300:
+		s2.tick(0.1)
+	check(sv2.kills > 0, "turrets kill mites (%d kills, %d bites)" % [sv2.kills, sv2.bites])
+	check(sv2.kills > sv2.bites, "a full board defends well")
+	check(int(s2.enemy["hp"]) < 99999, "kills hurt the enemy")
+	check(events.has("level_up") and sv2.pending_levels > 0, "kills level you up")
+	var choices := sv2.perk_choices()
+	check(choices.size() == 3, "three perk choices")
+	sv2.take_perk(str(choices[0]["id"]))
+	check(sv2.perk(str(choices[0]["id"])) == 1, "perk taken")
+	# Scrap buys Survivor tracks; Lumens don't.
+	var p := MetaProfile.new()
+	p.lumens = 9999
+	check(not p.buy_track("surv_damage"), "Lumens can't buy Survivor tracks")
+	p.scrap = 100
+	check(p.buy_track("surv_damage") and p.scrap == 100 - 4, "Scrap buys Survivor tracks")
+	var rt := MetaProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(rt.scrap == p.scrap, "Scrap saved")
+
+
+func test_mode_classes_full_runs() -> void:
+	for cid in ["sapper", "tinkerer", "survivor"]:
+		var p := MetaProfile.new()
+		var run := RunState.create(cid, "standard", 0, 777, p)
+		run.difficulty = "hard"
+		RunGenerator.begin_stage(run)
+		var guard := 0
+		var dead := false
+		var attacks := 0
+		while guard < 200 and not dead:
+			guard += 1
+			var node: Dictionary = run.map[run.step][0]
+			run.current_node = node
+			var type := str(node["type"])
+			if type in ["puzzle", "elite", "boss"]:
+				var s := PuzzleSession.new()
+				s.start(run, node)
+				attacks += _bot_fight(s, 0.5)
+				if not s.success:
+					dead = true
+					break
+				Rewards.settle(run, s)
+				if s.mode is TinkererMode:
+					var tm := s.mode as TinkererMode
+					var bought := true
+					while bought:
+						bought = false
+						for gid in ["engine", "press", "well", "ledger", "quill", "loom"]:
+							if tm.buy(gid):
+								bought = true
+								break
+				if type == "boss":
+					if run.is_final_stage():
+						break
+					run.stage += 1
+					RunGenerator.begin_stage(run)
+					continue
+				var offers := RunGenerator.roll_upgrade_choices(run, 3)
+				if not offers.is_empty():
+					run.add_upgrade(str(offers[0]))
+			elif type == "shop":
+				Shop.buy(run, Shop.build(run), "relics", 0)
+			else:
+				EventLogic.resolve(run, DB.event_def(str(node.get("event", ""))), 0)
+			run.step += 1
+		print("  mode %-9s: %s, %d attacks, %d hearts left" % [cid, "won" if not dead else "lost at stage %d" % run.stage, attacks, run.hearts])
+		check(not dead, "%s: a strong bot finishes a run" % cid)

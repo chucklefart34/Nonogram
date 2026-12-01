@@ -1,0 +1,149 @@
+{
+  "_doc": "Tuning for the class game modes (classes.json 'mode'). sapper = minesweeper, tinkerer = incremental, survivor = survivors-like.",
+  "sapper": {
+    "hide_fraction": 0.5,
+    "dig_damage": 0.5,
+    "openings": 1
+  },
+  "tinkerer": {
+    "hp_growth": 1.15,
+    "generators": [
+      {
+        "id": "well",
+        "name": "Inkwell",
+        "icon": "inkwell",
+        "color": "#2f5d8a",
+        "base_cost": 8,
+        "growth": 1.45,
+        "desc": "+1 Ink per correct cell."
+      },
+      {
+        "id": "loom",
+        "name": "Ink Loom",
+        "icon": "gear",
+        "color": "#8a8172",
+        "base_cost": 12,
+        "growth": 1.5,
+        "desc": "+0.5 Ink per second while solving."
+      },
+      {
+        "id": "press",
+        "name": "Printing Press",
+        "icon": "seal",
+        "color": "#c2412d",
+        "base_cost": 15,
+        "growth": 1.55,
+        "desc": "+0.5 damage per correct cell."
+      },
+      {
+        "id": "quill",
+        "name": "Auto-Scribe",
+        "icon": "quill",
+        "color": "#4c8a37",
+        "base_cost": 25,
+        "growth": 1.7,
+        "desc": "Fills a correct cell for you every few seconds (faster per level)."
+      },
+      {
+        "id": "ledger",
+        "name": "Ledger",
+        "icon": "book",
+        "color": "#a8701a",
+        "base_cost": 30,
+        "growth": 1.65,
+        "desc": "Drains enemy HP every second while you solve."
+      },
+      {
+        "id": "engine",
+        "name": "Clockwork Engine",
+        "icon": "watch",
+        "color": "#7a3d8f",
+        "base_cost": 60,
+        "growth": 2.0,
+        "desc": "x1.2 attack damage per level."
+      }
+    ]
+  },
+  "survivor": {
+    "spawn_base": 0.55,
+    "spawn_per_stage": 0.15,
+    "spawn_ramp": 0.015,
+    "max_mobs": 28,
+    "mob_hp": 1.5,
+    "mob_hp_per_stage": 0.7,
+    "mob_speed": 0.5,
+    "mob_speed_per_stage": 0.06,
+    "fire_interval": 0.9,
+    "range": 1.7,
+    "damage": 1.0,
+    "kill_damage": 1,
+    "scrap_chance": 0.07,
+    "xp_base": 5,
+    "xp_step": 4,
+    "perks": [
+      {
+        "id": "sharp",
+        "name": "Sharp Ink",
+        "icon": "quill",
+        "desc": "Turret damage +40%.",
+        "max": 5
+      },
+      {
+        "id": "quick",
+        "name": "Quick Quills",
+        "icon": "bolt",
+        "desc": "Turrets fire 25% faster.",
+        "max": 5
+      },
+      {
+        "id": "reach",
+        "name": "Long Reach",
+        "icon": "eye",
+        "desc": "Turret range +0.5 cells.",
+        "max": 3
+      },
+      {
+        "id": "chain",
+        "name": "Chain Spark",
+        "icon": "chain",
+        "desc": "Each shot jumps to 1 more mite.",
+        "max": 3
+      },
+      {
+        "id": "frost",
+        "name": "Frost Ink",
+        "icon": "cloud",
+        "desc": "Mites move 20% slower.",
+        "max": 3
+      },
+      {
+        "id": "beam",
+        "name": "Line Beam",
+        "icon": "sun",
+        "desc": "Exactly-right rows and columns fire a beam every 3 seconds.",
+        "max": 3
+      },
+      {
+        "id": "bomb",
+        "name": "Ink Bombs",
+        "icon": "flame",
+        "desc": "Mites burst on death, hurting their neighbours.",
+        "max": 3
+      },
+      {
+        "id": "vamp",
+        "name": "Leech Nib",
+        "icon": "heart",
+        "desc": "Every 25 kills heals 1 heart.",
+        "max": 2
+      },
+      {
+        "id": "thick",
+        "name": "Thick Paper",
+        "icon": "shield",
+        "desc": "+1 free bite per attack.",
+        "max": 3
+      }
+    ]
+  }
+}
