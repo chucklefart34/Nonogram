@@ -1,16 +1,16 @@
 {
-  "_doc": "Attack loop tuning. Damage = max(0, correct - wrong) x speed multiplier. Speed multiplier = par / seconds taken, clamped. Enemy HP = (expected filled cells per puzzle) x hp_attacks[type] x (1 + hp_per_stage x stage). Enemies never attack: each wrong fill is a mistake; mistakes past the per-attack free-mistake shield cost hearts. Difficulty fixes the grid size for every fight; enemies gain hp_per_stage HP per stage instead of growing the grid.",
+  "_doc": "Attack loop tuning. Damage = max(0, correct - wrong) x speed multiplier (par / seconds, clamped). Enemy HP = (filled cells in the first puzzle) x hp_attacks[type] x difficulty hp_mult x (1 + hp_per_stage x stage). Enemies never counter-attack while patient: each enemy has 'patience' attacks; once spent, every further attack that doesn't finish it makes it lash out for lash_hearts. Wrong fills are mistakes; past the per-attack shield each costs a heart. Traits (enemy_traits) add variety; trait_chance gives the number of traits per type and stage.",
   "countdown_seconds": 3,
   "speed_min": 0.5,
-  "speed_max": 3.0,
-  "par_per_filled_cell": 1.0,
-  "par_per_cell": 0.35,
-  "par_base": 4.0,
+  "speed_max": 2.5,
+  "par_per_filled_cell": 0.9,
+  "par_per_cell": 0.3,
+  "par_base": 3.0,
   "hp_attacks": {
-    "puzzle": 1.3,
-    "elite": 2.2,
-    "challenge": 2.2,
-    "boss": 3.2
+    "puzzle": 2.6,
+    "elite": 4.2,
+    "challenge": 4.2,
+    "boss": 6.5
   },
   "hp_per_stage": 0.3,
   "enemy_names": {
@@ -40,14 +40,14 @@
       "size": 4,
       "desc": "4x4 grids. A gentle start.",
       "lumens_mult": 1.0,
-      "hp_mult": 1.0
+      "hp_mult": 1.25
     },
     "hard": {
       "name": "Hard",
       "size": 5,
       "desc": "5x5 grids. The intended challenge.",
       "lumens_mult": 1.25,
-      "hp_mult": 1.0
+      "hp_mult": 1.1
     },
     "hardest": {
       "name": "Hardest",
@@ -61,5 +61,81 @@
     "easy",
     "hard",
     "hardest"
-  ]
+  ],
+  "patience": {
+    "puzzle": 3,
+    "elite": 4,
+    "challenge": 4,
+    "boss": 6
+  },
+  "lash_hearts": {
+    "puzzle": 1,
+    "elite": 1,
+    "challenge": 1,
+    "boss": 1
+  },
+  "enemy_traits": {
+    "armored": {
+      "name": "Armored",
+      "color": "#6f6553",
+      "desc": "Blocks {armor} damage from every attack.",
+      "armor": 3,
+      "armor_per_stage": 1
+    },
+    "regenerating": {
+      "name": "Regenerating",
+      "color": "#4c8a37",
+      "desc": "Heals {regen_pct}% of its max HP after each attack it survives.",
+      "regen": 0.12
+    },
+    "thorny": {
+      "name": "Thorny",
+      "color": "#c2412d",
+      "desc": "Each wrong cell counts as 2 mistakes."
+    },
+    "slippery": {
+      "name": "Slippery",
+      "color": "#3f7fb8",
+      "desc": "Your speed multiplier is capped at x1.5.",
+      "speed_cap": 1.5
+    },
+    "hasty": {
+      "name": "Hasty",
+      "color": "#d9822b",
+      "desc": "Has 1 less patience.",
+      "patience": -1
+    },
+    "warded": {
+      "name": "Warded",
+      "color": "#7a3d8f",
+      "desc": "Your first attack deals half damage.",
+      "first_hit": 0.5
+    }
+  },
+  "trait_count": {
+    "puzzle": [
+      0,
+      0.35,
+      1,
+      1.5
+    ],
+    "elite": [
+      1,
+      1,
+      1.5,
+      2
+    ],
+    "challenge": [
+      1,
+      1.5,
+      2,
+      2
+    ],
+    "boss": [
+      0,
+      1,
+      1,
+      2
+    ]
+  }
 }

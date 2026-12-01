@@ -129,6 +129,8 @@ func speed_multiplier(seconds: float = -1.0) -> float:
 	var t := maxf(attack_elapsed if seconds < 0.0 else seconds, 1.0)
 	var lo := maxf(DB.combat_num("speed_min", 0.5), Effects.stat(run, "speed_floor"))
 	var hi := maxf(lo, DB.combat_num("speed_max", 3.0) + Effects.stat(run, "speed_cap_bonus"))
+	if attack_mode and has_trait("slippery"):
+		hi = maxf(lo, minf(hi, float(trait_def("slippery").get("speed_cap", 1.5))))
 	var m := clampf(attack_par() / t, lo, hi)
 	return snappedf(m, 0.05)
 
@@ -698,7 +700,67 @@ func _setup_enemy() -> void:
 			name = str((names as Array)[rng.randi_range(0, (names as Array).size() - 1)])
 		else:
 			name = "Ink Blot"
-	enemy = {"name": name, "hp": maxi(1, hp), "max_hp": maxi(1, hp)}
+	var traits := _roll_traits(type)
+	var patience := int(DB.combat_for("patience", type, 3)) + int(Effects.stat(run, "patience_bonus"))
+	for t in traits:
+		patience += int(DB.combat.get("enemy_traits", {}).get(t, {}).get("patience", 0))
+	enemy = {"name": name, "hp": maxi(1, hp), "max_hp": maxi(1, hp), "traits": traits,
+		"patience": maxi(1, patience), "lash": int(DB.combat_for("lash_hearts", type, 1)) * heart_cost,
+		"lash_warded": false}
+
+
+## Rolls this enemy's traits from trait_count[type][stage] (fractional part =
+## chance of one more), using the encounter's own seed so it's reproducible.
+func _roll_traits(type: String) -> Array:
+	var counts: Variant = DB.combat_for("trait_count", type, [0])
+	if not (counts is Array) or (counts as Array).is_empty():
+		return []
+	var arr: Array = counts
+	var expected := float(arr[mini(run.stage, arr.size() - 1)])
+	var n := int(floor(expected))
+	var r := RandomNumberGenerator.new()
+	r.seed = int(node.get("seed", 1)) * 31 + 17
+	if r.randf() < expected - float(n):
+		n += 1
+	var pool: Array = DB.combat.get("enemy_traits", {}).keys()
+	pool.sort()
+	var out := []
+	while out.size() < n and not pool.is_empty():
+		var t: String = pool[r.randi_range(0, pool.size() - 1)]
+		pool.erase(t)
+		out.append(t)
+	return out
+
+
+func has_trait(id: String) -> bool:
+	return (enemy.get("traits", []) as Array).has(id)
+
+
+func trait_def(id: String) -> Dictionary:
+	return DB.combat.get("enemy_traits", {}).get(id, {})
+
+
+## Armor after the run's armor piercing.
+func enemy_armor() -> int:
+	if not has_trait("armored"):
+		return 0
+	var d := trait_def("armored")
+	var a := int(d.get("armor", 3)) + int(d.get("armor_per_stage", 1)) * run.stage
+	return maxi(0, a - int(Effects.stat(run, "armor_pierce")))
+
+
+## Attacks left before the enemy starts lashing out (0 = enraged).
+func patience_left() -> int:
+	return maxi(0, int(enemy.get("patience", 3)) - attack_no)
+
+
+## Human-readable trait description with numbers filled in.
+func trait_text(id: String) -> String:
+	var d := trait_def(id)
+	var txt := str(d.get("desc", ""))
+	txt = txt.replace("{armor}", str(enemy_armor()))
+	txt = txt.replace("{regen_pct}", str(int(round(float(d.get("regen", 0.12)) * 100.0))))
+	return txt
 
 
 func enemy_alive() -> bool:
@@ -757,7 +819,13 @@ func submit() -> Dictionary:
 	var dmg_mult := 1.0 + Effects.stat(run, "damage_mult")
 	if perfect:
 		dmg_mult *= 1.0 + Effects.stat(run, "perfect_damage_mult")
-	var damage := int(round(base_f * speed * dmg_mult))
+	dmg_mult *= 1.0 + Effects.stat(run, "fight_momentum") * float(attack_no)
+	var warded := has_trait("warded") and attack_no == 0
+	if warded:
+		dmg_mult *= float(trait_def("warded").get("first_hit", 0.5))
+	var raw := int(round(base_f * speed * dmg_mult))
+	var armor := enemy_armor()
+	var damage := maxi(0, raw - armor)
 	var hp_before := int(enemy.get("hp", 0))
 	enemy["hp"] = maxi(0, hp_before - damage)
 	mistakes += wrong
@@ -775,6 +843,8 @@ func submit() -> Dictionary:
 		"damage": damage, "hp_before": hp_before, "hp_after": int(enemy["hp"]),
 		"perfect": perfect, "killed": int(enemy["hp"]) <= 0,
 		"hearts_lost": 0, "shielded": 0, "player_dead": false,
+		"raw": raw, "armor": mini(armor, raw), "warded": warded, "regen": 0, "lash": 0,
+		"mistake_weight": 1,
 	}
 	paused = true
 	awaiting_next = true
@@ -785,6 +855,9 @@ func submit() -> Dictionary:
 	# Enemies never attack: wrong fills are mistakes, and mistakes beyond the
 	# free-mistake shield cost hearts.
 	var counted := wrong - forgiven
+	if has_trait("thorny") and Effects.stat(run, "thorn_ward") <= 0.0:
+		counted *= 2
+		res["mistake_weight"] = 2
 	part_unforgiven += counted
 	var over := maxi(0, counted - tolerance)
 	res["shielded"] = counted - over
@@ -792,6 +865,7 @@ func submit() -> Dictionary:
 		var lost := over * heart_cost
 		penalized += over
 		res["hearts_lost"] = lost
+		res["mistake_hearts"] = lost
 		run.hearts -= lost
 		if run.hearts <= 0:
 			var ctx := {"session": self}
@@ -803,6 +877,32 @@ func submit() -> Dictionary:
 			res["player_dead"] = true
 	if wrong > 0:
 		Effects.fire(run, "mistake", {"session": self})
+	# A surviving enemy may regenerate, and lashes out once its patience is spent.
+	if not res["killed"] and not res["player_dead"]:
+		if has_trait("regenerating"):
+			var heal := int(ceil(float(enemy["max_hp"]) * float(trait_def("regenerating").get("regen", 0.12))))
+			heal = mini(heal, int(enemy["max_hp"]) - int(enemy["hp"]))
+			enemy["hp"] = int(enemy["hp"]) + heal
+			res["regen"] = heal
+			res["hp_after"] = int(enemy["hp"])
+		if attack_no + 1 >= int(enemy.get("patience", 3)):
+			var lash := int(enemy.get("lash", 1))
+			if Effects.stat(run, "lash_ward") > 0.0 and not bool(enemy.get("lash_warded", false)):
+				enemy["lash_warded"] = true
+				lash = maxi(0, lash - 1)
+				res["lash_warded"] = true
+			res["lash"] = lash
+			if lash > 0:
+				run.hearts -= lash
+				res["hearts_lost"] = int(res["hearts_lost"]) + lash
+				if run.hearts <= 0:
+					var ctx2 := {"session": self}
+					Effects.fire(run, "would_die", ctx2)
+					if bool(ctx2.get("revived", false)):
+						res["revived"] = true
+				if run.hearts <= 0:
+					run.hearts = 0
+					res["player_dead"] = true
 	resources_changed.emit()
 	last_attack = res
 	return res

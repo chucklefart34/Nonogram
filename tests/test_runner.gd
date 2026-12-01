@@ -34,6 +34,10 @@ func _ready() -> void:
 		"test_speed_upgrades",
 		"test_bonus_save_roundtrip",
 		"test_full_run_each_difficulty",
+		"test_patience_lash",
+		"test_traits",
+		"test_war_drum",
+		"test_balance_simulation",
 	]
 	for t in tests:
 		_current = t
@@ -268,7 +272,7 @@ func test_full_run_completes() -> void:
 		if type in ["puzzle", "elite", "boss"]:
 			var s := PuzzleSession.new()
 			s.start(run, node)
-			var rounds := _bot_fight(s, 1.0)
+			var rounds := _bot_fight(s, 0.5)
 			check(s.success, "bot defeated %s in %d attacks" % [type, rounds])
 			Rewards.settle(run, s)
 			if type == "boss":
@@ -371,10 +375,11 @@ func test_attack_defeats_enemy() -> void:
 		s.start(run, n)
 		var done := [false]
 		s.completed.connect(func() -> void: done[0] = true)
-		var rounds := _bot_fight(s, 1.0)
+		var rounds := _bot_fight(s, 0.5)
 		check(done[0] and s.success, "%s defeated" % type)
-		check(rounds >= 1 and rounds <= 6, "%s took a sensible number of attacks (%d)" % [type, rounds])
-		check(run.hearts == run.max_hearts(), "perfect play costs no hearts")
+		check(rounds >= 2 and rounds <= 8, "%s took a sensible number of attacks (%d)" % [type, rounds])
+		if type == "puzzle":
+			check(run.hearts == run.max_hearts(), "fast perfect play costs no hearts")
 		var summary := Rewards.settle(run, s)
 		check(int(summary["coins"]) > 0, "rewards paid")
 		check(bool(summary["perfect"]), "perfect fight")
@@ -580,7 +585,7 @@ func test_full_run_each_difficulty() -> void:
 			if type in ["puzzle", "elite", "boss"]:
 				var s := PuzzleSession.new()
 				s.start(run, node)
-				var rounds := _bot_fight(s, 1.0)
+				var rounds := _bot_fight(s, 0.5)
 				check(s.success, "%s: bot beat %s" % [d, type])
 				check(rounds <= 20, "%s: %s took %d attacks" % [d, type, rounds])
 				Rewards.settle(run, s)
@@ -599,3 +604,159 @@ func test_full_run_each_difficulty() -> void:
 				EventLogic.resolve(run, DB.event_def(str(node.get("event", ""))), 0)
 			run.step += 1
 		check(run.stage == RunState.STANDARD_STAGES - 1 and run.hearts > 0, "%s run completed" % d)
+
+
+# --- Patience, traits, balance -------------------------------------------------
+
+func _fight_with_traits(traits: Array, ups: Array = [], type: String = "puzzle") -> PuzzleSession:
+	var run := _run_with("hard", ups)
+	run.hearts = 99
+	var s := PuzzleSession.new()
+	s.start(run, _node(5, 5, [], type))
+	s.enemy["traits"] = traits
+	return s
+
+
+func _perfect_attack(s: PuzzleSession, time_factor: float = 1.0) -> Dictionary:
+	s.paused = false
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1:
+			s.act(i, "fill")
+	s.attack_elapsed = s.attack_par() * time_factor
+	return s.submit()
+
+
+func test_patience_lash() -> void:
+	var s := _fight_with_traits([])
+	s.enemy["hp"] = 99999
+	s.enemy["max_hp"] = 99999
+	var p := int(s.enemy["patience"])
+	check(p == int(DB.combat_for("patience", "puzzle", 3)), "base patience %d" % p)
+	for k in p - 1:
+		var r := _perfect_attack(s)
+		check(int(r["lash"]) == 0, "no lash while patient (attack %d)" % (k + 1))
+		s.conclude_attack()
+	var r2 := _perfect_attack(s)
+	check(int(r2["lash"]) == 1, "lashes out once patience is spent")
+	s.conclude_attack()
+	check(s.patience_left() == 0, "enraged")
+	var r3 := _perfect_attack(s)
+	check(int(r3["lash"]) == 1, "keeps lashing out every attack")
+	var s2 := _fight_with_traits([], ["calm_presence"])
+	check(int(s2.enemy["patience"]) == p + 1, "Calm Presence adds patience")
+
+
+func test_traits() -> void:
+	var plain := int(_perfect_attack(_fight_with_traits([]))["damage"])
+	var arm := _fight_with_traits(["armored"])
+	var ra := _perfect_attack(arm)
+	check(int(ra["damage"]) == plain - arm.enemy_armor() and arm.enemy_armor() > 0, "armor blocks damage")
+	var pierce := _fight_with_traits(["armored"], ["piercing_nib"])
+	check(pierce.enemy_armor() == maxi(0, arm.enemy_armor() - 3), "Piercing Nib ignores armor")
+	var ward := _perfect_attack(_fight_with_traits(["warded"]))
+	check(abs(int(ward["damage"]) - int(round(plain * 0.5))) <= 1, "warded halves the first hit")
+	var slip := _fight_with_traits(["slippery"])
+	check(is_equal_approx(slip.speed_multiplier(0.01), 1.5), "slippery caps speed")
+	var reg := _fight_with_traits(["regenerating"])
+	reg.enemy["hp"] = 1000
+	reg.enemy["max_hp"] = 1000
+	var rr := _perfect_attack(reg)
+	check(int(rr["regen"]) > 0 and int(rr["hp_after"]) == 1000 - int(rr["damage"]) + int(rr["regen"]), "regenerates after surviving")
+	# Thorny: wrong cells count double.
+	var th := _fight_with_traits(["thorny"])
+	th.run.hearts = 10
+	var wrong := 0
+	for i in th.puzzle.cell_count():
+		if th.puzzle.solution[i] == 0 and wrong < 2:
+			th.act(i, "fill")
+			wrong += 1
+	var rt := th.submit()
+	check(int(rt["mistake_weight"]) == 2, "thorny doubles mistakes")
+	check(int(rt["mistake_hearts"]) == maxi(0, 4 - th.tolerance), "thorny mistakes cost more hearts")
+	var nerves := _fight_with_traits(["thorny"], ["steady_nerves"])
+	var w2 := 0
+	for i in nerves.puzzle.cell_count():
+		if nerves.puzzle.solution[i] == 0 and w2 < 2:
+			nerves.act(i, "fill")
+			w2 += 1
+	check(int(nerves.submit()["mistake_weight"]) == 1, "Steady Nerves ignores thorns")
+	# Hasty reduces patience (set at enemy creation).
+	var run := _run_with("hard")
+	var base_p := int(DB.combat_for("patience", "elite", 4))
+	var found := false
+	for seed in 400:
+		var s := PuzzleSession.new()
+		var n := _node(5, 5, [], "elite")
+		n["seed"] = seed
+		s.start(run, n)
+		if s.has_trait("hasty"):
+			check(int(s.enemy["patience"]) == base_p - 1, "hasty: -1 patience")
+			found = true
+			break
+	check(found, "some elite rolls hasty")
+	# Trait rolls are deterministic per node.
+	var a := PuzzleSession.new()
+	var b := PuzzleSession.new()
+	var nn := _node(5, 5, [], "elite")
+	a.start(run, nn)
+	b.start(run, nn)
+	check(str(a.enemy["traits"]) == str(b.enemy["traits"]), "traits reproducible")
+
+
+func test_war_drum() -> void:
+	var s := _fight_with_traits([], ["war_drum"])
+	s.enemy["hp"] = 99999
+	var d1 := int(_perfect_attack(s)["damage"])
+	s.conclude_attack()
+	var d2 := int(_perfect_attack(s)["damage"])
+	check(d2 >= d1 or s.puzzle.filled_count() < 3, "War Drum builds damage over a fight")
+
+
+## Plays full runs at several skill levels and prints hearts lost. Asserts a
+## strong player (2x par speed, perfect) wins every difficulty.
+func test_balance_simulation() -> void:
+	for d in ["easy", "hard", "hardest"]:
+		for tf in [0.5, 0.8, 1.2]:
+			var wins := 0
+			var lost_total := 0
+			var attacks := 0
+			for trial in 4:
+				var run := _run_with(d)
+				run.seed_value = 1000 + trial * 77
+				RunGenerator.begin_stage(run)
+				var dead := false
+				var guard := 0
+				while guard < 200 and not dead:
+					guard += 1
+					var node: Dictionary = run.map[run.step][0]
+					run.current_node = node
+					var type := str(node["type"])
+					if type in ["puzzle", "elite", "boss"]:
+						var h0 := run.hearts
+						var s := PuzzleSession.new()
+						s.start(run, node)
+						attacks += _bot_fight(s, tf)
+						lost_total += maxi(0, h0 - run.hearts)
+						if not s.success:
+							dead = true
+							break
+						Rewards.settle(run, s)
+						if type == "boss":
+							if run.is_final_stage():
+								break
+							run.stage += 1
+							RunGenerator.begin_stage(run)
+							continue
+						var offers := RunGenerator.roll_upgrade_choices(run, 3)
+						if not offers.is_empty():
+							run.add_upgrade(str(offers[0]))
+					elif type == "shop":
+						Shop.buy(run, Shop.build(run), "relics", 0)
+					else:
+						EventLogic.resolve(run, DB.event_def(str(node.get("event", ""))), 0)
+					run.step += 1
+				if not dead:
+					wins += 1
+			print("  balance %-8s speed x%.1f: %d/4 wins, %.1f hearts lost/run, %.1f attacks/run" % [d, 1.0 / tf, wins, lost_total / 4.0, attacks / 4.0])
+			if tf <= 0.5:
+				check(wins == 4, "%s: a strong player wins (%d/4)" % [d, wins])

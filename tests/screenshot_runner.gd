@@ -18,6 +18,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	Game.settings["seen_tutorial"] = true
+	Game.settings["seen_patience_tip"] = true
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await _wait(0.8)
@@ -40,6 +41,8 @@ func _run() -> void:
 		if str(opts[i].get("type", "")) == "puzzle":
 			idx = i
 	Game.choose_node(idx)
+	Game.session.enemy["traits"] = ["armored", "thorny"]
+	Game.main.current.call("rebuild")
 	await _wait(1.3)
 	await _shot("05_countdown")
 	await _wait(2.4)

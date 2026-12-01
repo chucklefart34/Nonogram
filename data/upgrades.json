@@ -448,6 +448,51 @@
       "stats": {
         "par_mult": 0.25
       }
+    },
+    {
+      "id": "piercing_nib",
+      "name": "Piercing Nib",
+      "rarity": "uncommon",
+      "max": 2,
+      "color": "#5e5240",
+      "desc": "Ignore 3 points of enemy armor per attack.",
+      "stats": {
+        "armor_pierce": 3
+      }
+    },
+    {
+      "id": "calm_presence",
+      "name": "Calm Presence",
+      "rarity": "uncommon",
+      "max": 2,
+      "color": "#8fb3c9",
+      "desc": "Enemies have 1 more patience before they lash out.",
+      "stats": {
+        "patience_bonus": 1
+      }
+    },
+    {
+      "id": "steady_nerves",
+      "name": "Steady Nerves",
+      "rarity": "rare",
+      "max": 1,
+      "color": "#a0e070",
+      "desc": "Thorny enemies no longer double your mistakes. Lash-outs deal 1 less heart once per fight.",
+      "stats": {
+        "thorn_ward": 1,
+        "lash_ward": 1
+      }
+    },
+    {
+      "id": "war_drum",
+      "name": "War Drum",
+      "rarity": "uncommon",
+      "max": 3,
+      "color": "#e07a4a",
+      "desc": "+10% damage for each attack you've already made this fight.",
+      "stats": {
+        "fight_momentum": 0.1
+      }
     }
   ]
 }

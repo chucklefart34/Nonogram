@@ -29,6 +29,8 @@ var countdown_label: Label
 var toolbar_box: Control
 var result_box: VBoxContainer
 var _countdown := -1.0
+var trait_row: HFlowContainer
+var patience_label: Label
 var _last_count := -1
 
 
@@ -205,7 +207,7 @@ func _build_wide(root: Control, run: RunState) -> void:
 		rv.add_child(UIKit.label(str(session.boss.get("desc", "")), UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, true))
 	rv.add_child(mod_list)
 	rv.add_child(UIKit.label("How attacks work", UIKit.FS_BODY, UIKit.GOLD))
-	rv.add_child(UIKit.label("•  Damage = correct cells - wrong cells\n•  x speed: par %s / your time (x%.1f to x%.1f)\n•  Wrong cells are mistakes: past your shield, each costs a heart" % [
+	rv.add_child(UIKit.label("•  Damage = correct cells - wrong cells\n•  x speed: par %s / your time (x%.1f to x%.1f)\n•  Wrong cells are mistakes: past your shield, each costs a heart\n•  Enemies lash out once their patience runs out" % [
 		UIKit.format_time(session.attack_par()), DB.combat_num("speed_min", 0.5), DB.combat_num("speed_max", 3.0)],
 		UIKit.FS_SMALL, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 	rv.add_child(UIKit.label("Consumables", UIKit.FS_BODY, UIKit.GOLD))
@@ -530,13 +532,22 @@ func _maybe_intro() -> void:
 	if session == null or _intro_shown:
 		return
 	_intro_shown = true
+	if bool(Game.settings.get("seen_tutorial", false)) and not bool(Game.settings.get("seen_patience_tip", false)):
+		Game.settings["seen_patience_tip"] = true
+		Game.save_settings()
+		var tip := Overlay.create("New: Patience & Traits", true, 700, false)
+		tip.body.add_child(UIKit.label("Enemies are tougher now.\n\nEach one is patient for a few attacks (shown under its health bar). Once that runs out, every attack that doesn't finish it makes it lash out for a heart.\n\nSome enemies have traits like Armored, Regenerating or Thorny. Tap a trait tag to see what it does. New upgrades can counter them.",
+			UIKit.FS_BODY, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+		tip.body.add_child(UIKit.button("Got it", tip.close, "PrimaryButton"))
+		Game.main.push_overlay(tip)
 	if not bool(Game.settings.get("seen_tutorial", false)):
 		Game.settings["seen_tutorial"] = true
+		Game.settings["seen_patience_tip"] = true
 		Game.save_settings()
 		var ov := Overlay.create("Quick Start", true, 700, false)
 		var how := "Tap a cell to fill it, tap again to clear it. Long-press (or switch to Mark) to place an X.\nDrag to paint a whole line." if Game.is_touch() \
 			else "Left-click fills a cell, right-click places an X. Drag to paint a line.\nKeyboard: arrows + Space / X."
-		ov.body.add_child(UIKit.label("Numbers show the runs of filled cells in each row and column, in order.\n\n" + how + "\n\nEach attack starts with a 3 second countdown. Fill what you think is right, then press Submit: correct cells deal damage, wrong cells take damage away, and speed multiplies it.\n\nWrong cells are also mistakes: your shield absorbs a few per attack, then each one costs a heart.", UIKit.FS_BODY, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+		ov.body.add_child(UIKit.label("Numbers show the runs of filled cells in each row and column, in order.\n\n" + how + "\n\nEach attack starts with a 3 second countdown. Fill what you think is right, then press Submit: correct cells deal damage, wrong cells take damage away, and speed multiplies it.\n\nWrong cells are also mistakes: your shield absorbs a few per attack, then each one costs a heart.\n\nEnemies are patient for a few attacks. Once their patience runs out, every attack that doesn't finish them makes them lash out for a heart, so hit hard and fast. Tap an enemy's trait tags to see what they do.", UIKit.FS_BODY, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 		ov.body.add_child(UIKit.button("Let's go", ov.close, "PrimaryButton"))
 		Game.main.push_overlay(ov)
 	if session.is_boss() and not session.resumed and session.elapsed <= 0.01 and session.part == 0:
@@ -582,7 +593,39 @@ func _enemy_panel() -> Control:
 	row2.add_child(shield_chip)
 	row2.add_child(timer_chip)
 	v.add_child(row2)
+	# Traits + patience.
+	var row3 := UIKit.hbox(10)
+	trait_row = HFlowContainer.new()
+	trait_row.add_theme_constant_override("h_separation", 8)
+	trait_row.add_theme_constant_override("v_separation", 6)
+	UIKit.expand(trait_row)
+	row3.add_child(trait_row)
+	patience_label = UIKit.label("", UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	patience_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row3.add_child(patience_label)
+	v.add_child(row3)
+	for t in session.enemy.get("traits", []):
+		trait_row.add_child(_trait_tag(str(t)))
 	return p
+
+
+func _trait_tag(id: String) -> Control:
+	var d := session.trait_def(id)
+	var col := Color(str(d.get("color", "#6f6553")))
+	var b := Button.new()
+	b.text = str(d.get("name", id))
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", UIKit.FS_SMALL)
+	for st in ["normal", "hover", "pressed"]:
+		var sbx := UIKit.sb(col.lightened(0.72) if st != "hover" else col.lightened(0.6), 12, 2, col, 6)
+		sbx.content_margin_left = 12
+		sbx.content_margin_right = 12
+		b.add_theme_stylebox_override(st, sbx)
+	for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(fc, col.darkened(0.35))
+	b.tooltip_text = session.trait_text(id)
+	b.pressed.connect(func() -> void: toast("%s: %s" % [d.get("name", id), session.trait_text(id)], "info"))
+	return b
 
 
 func _refresh_enemy() -> void:
@@ -592,6 +635,17 @@ func _refresh_enemy() -> void:
 	var prefix := "" if type == "puzzle" or session.is_boss() else type.capitalize() + "  ·  "
 	enemy_name_label.text = prefix + str(session.enemy.get("name", "Enemy"))
 	attack_label.text = "Attack %d  ·  %dx%d" % [session.attack_no + 1, session.puzzle.width, session.puzzle.height]
+	if patience_label != null:
+		var left := session.patience_left()
+		if left > 1:
+			patience_label.text = "Lashes out in %d attacks" % left
+			patience_label.add_theme_color_override("font_color", UIKit.TEXT_DIM)
+		elif left == 1:
+			patience_label.text = "Last attack before it lashes out!"
+			patience_label.add_theme_color_override("font_color", UIKit.GOLD)
+		else:
+			patience_label.text = "Enraged: -%d heart per attack" % int(session.enemy.get("lash", 1))
+			patience_label.add_theme_color_override("font_color", UIKit.RED)
 	shield_chip.tooltip_text = "Free mistakes left this attack"
 	if submit_btn != null:
 		submit_btn.disabled = _countdown >= 0.0 or session.awaiting_next or session.finished
@@ -709,11 +763,18 @@ func _show_result(res: Dictionary, animate: bool) -> void:
 		v.add_child(UIKit.label("  ·  ".join(bits), UIKit.FS_SMALL, UIKit.PURPLE.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER, true))
 	v.add_child(UIKit.label("%s  (par %s)" % [UIKit.format_time(float(res["time"])), UIKit.format_time(float(res["par"]))],
 		UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	var defense := []
+	if bool(res.get("warded", false)):
+		defense.append("Warded: half damage")
+	if int(res.get("armor", 0)) > 0:
+		defense.append("Armor blocked %d" % int(res["armor"]))
+	if not defense.is_empty():
+		v.add_child(UIKit.label("  ·  ".join(defense), UIKit.FS_SMALL + 2, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER, true))
 	var note := ""
 	var note_col := UIKit.TEXT
 	var btn_text := "Next attack"
 	var btn_var := "PrimaryButton"
-	var lost := int(res.get("hearts_lost", 0))
+	var lost := int(res.get("mistake_hearts", 0))
 	var mistakes_txt := ""
 	if int(res["wrong"]) > 0:
 		var parts := []
@@ -721,6 +782,8 @@ func _show_result(res: Dictionary, animate: bool) -> void:
 			parts.append("%d forgiven" % int(res["forgiven"]))
 		if int(res.get("shielded", 0)) > 0:
 			parts.append("%d blocked by shield" % int(res["shielded"]))
+		if int(res.get("mistake_weight", 1)) > 1:
+			parts.append("Thorny: x2")
 		if lost > 0:
 			parts.append("-%d heart%s" % [lost, "" if lost == 1 else "s"])
 		mistakes_txt = "Mistakes: " + ", ".join(parts)
@@ -736,6 +799,13 @@ func _show_result(res: Dictionary, animate: bool) -> void:
 		btn_var = "GoldButton"
 	else:
 		note = "%s has %d HP left" % [str(session.enemy.get("name", "Enemy")), int(res["hp_after"])]
+		if int(res.get("regen", 0)) > 0:
+			note += " (regenerated %d)" % int(res["regen"])
+		if int(res.get("lash", 0)) > 0:
+			note += "\nIt lashes out!  -%d heart%s" % [int(res["lash"]), "" if int(res["lash"]) == 1 else "s"]
+			note_col = UIKit.RED
+		elif bool(res.get("lash_warded", false)):
+			note += "\nIt lashes out, but Steady Nerves holds."
 	if bool(res.get("perfect", false)):
 		note = "PERFECT!  " + note
 		note_col = UIKit.GOLD if not bool(res.get("player_dead", false)) else note_col
