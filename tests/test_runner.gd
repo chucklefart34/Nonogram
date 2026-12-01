@@ -362,7 +362,7 @@ func test_attack_speed_multiplier() -> void:
 	check(is_equal_approx(s.speed_multiplier(par), 1.0), "x1 at par")
 	check(is_equal_approx(s.speed_multiplier(par / 2.0), 2.0), "x2 at half par")
 	check(is_equal_approx(s.speed_multiplier(par * 100.0), 0.5), "clamped at x0.5")
-	check(is_equal_approx(s.speed_multiplier(0.01), 3.0), "clamped at x3")
+	check(is_equal_approx(s.speed_multiplier(0.01), DB.combat_num("speed_max", 2.5)), "clamped at the speed cap")
 
 
 func test_attack_defeats_enemy() -> void:
@@ -552,7 +552,7 @@ func test_speed_upgrades() -> void:
 	var s := PuzzleSession.new()
 	s.start(run, _node(5, 5))
 	check(s.speed_multiplier(9999.0) >= 1.0, "Steady Pace floors speed at x1")
-	check(is_equal_approx(s.speed_multiplier(0.01), 4.0), "Adrenaline raises the cap to x4")
+	check(is_equal_approx(s.speed_multiplier(0.01), DB.combat_num("speed_max", 2.5) + 1.0), "Adrenaline raises the cap by 1")
 	var run2 := _run_with("hard")
 	var s2 := PuzzleSession.new()
 	s2.start(run2, _node(5, 5))
@@ -706,10 +706,10 @@ func test_traits() -> void:
 func test_war_drum() -> void:
 	var s := _fight_with_traits([], ["war_drum"])
 	s.enemy["hp"] = 99999
-	var d1 := int(_perfect_attack(s)["damage"])
+	var m1 := float(_perfect_attack(s)["bonus"])
 	s.conclude_attack()
-	var d2 := int(_perfect_attack(s)["damage"])
-	check(d2 >= d1 or s.puzzle.filled_count() < 3, "War Drum builds damage over a fight")
+	var m2 := float(_perfect_attack(s)["bonus"])
+	check(is_equal_approx(m2, m1 * 1.1), "War Drum: +10%% damage on the 2nd attack (%.2f -> %.2f)" % [m1, m2])
 
 
 ## Plays full runs at several skill levels and prints hearts lost. Asserts a
