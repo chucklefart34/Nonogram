@@ -115,7 +115,7 @@ func draw_cell(bv: Control, i: int, r: Rect2, st: int) -> bool:
 	var c: int = counts[i]
 	bv.draw_rect(r.grow(-1.0), Color("#e9dfc4"))
 	if c > 0:
-		var font := UIKit.FONT_TITLE
+		var font: Font = UIKit.FONT_TITLE
 		var fs := int(r.size.y * 0.62)
 		var txt := str(c)
 		var ts := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)

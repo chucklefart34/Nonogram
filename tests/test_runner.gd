@@ -1233,7 +1233,7 @@ func test_mode_classes_full_runs() -> void:
 
 func test_mode_classes_cost_lumens() -> void:
 	var p := MetaProfile.new()
-	for cid in ["sapper", "tinkerer", "survivor"]:
+	for cid: String in ["sapper", "tinkerer", "survivor"]:
 		var uid := "class_" + cid
 		check(not p.class_available(cid), "%s starts locked" % cid)
 		check(int(DB.unlock(uid).get("cost", 0)) >= 100, "%s costs Lumens" % cid)
