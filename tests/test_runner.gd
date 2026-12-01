@@ -781,7 +781,7 @@ func test_class_upgrades() -> void:
 	check(p.track_cost("appr_coins") == -1 and not p.buy_track("appr_coins"), "maxed")
 	p.buy_track("appr_heart")
 	p.buy_track("sch_headstart")
-	var base := DB.class_def("apprentice").get("base", {})
+	var base: Dictionary = DB.class_def("apprentice").get("base", {})
 	var r := RunState.create("apprentice", "standard", 0, 7, p)
 	check(r.coins == int(base.get("coins", 10)) + 5 * int(t["max"]), "coin track applied (%d)" % r.coins)
 	check(r.max_hearts() == int(base.get("hearts", 5)) + 1 and r.hearts == r.max_hearts(), "heart track applied")
