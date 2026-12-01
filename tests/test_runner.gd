@@ -60,7 +60,10 @@ func _ready() -> void:
 	for t in tests:
 		_current = t
 		var before := _failures
+		printerr("  RUN   ", t)
+		var t0 := Time.get_ticks_msec()
 		call(t)
+		printerr("  DONE  %s  %.1fs" % [t, (Time.get_ticks_msec() - t0) / 1000.0])
 		if _failures == before:
 			_passes += 1
 			print("  PASS  ", t)
