@@ -32,9 +32,15 @@ func build() -> void:
 		if not available:
 			var u: Dictionary = DB.unlock(str(d.get("unlock", "")))
 			footer = "Locked: unlock in Collection (%d Lumens)" % int(u.get("cost", 0))
-		elif int(Game.profile.wins_by_class.get(id, 0)) > 0:
-			footer = "Wins: %d" % int(Game.profile.wins_by_class[id])
-		var icon := _medallion(str(d.get("name", "?")), Color(str(d.get("color", "#b8b2c8"))))
+		else:
+			var mast := Game.profile.class_mastery(id)
+			var bits := []
+			if mast.x > 0:
+				bits.append("Mastery %d/%d" % [mast.x, mast.y])
+			if int(Game.profile.wins_by_class.get(id, 0)) > 0:
+				bits.append("Wins: %d" % int(Game.profile.wins_by_class[id]))
+			footer = "  ·  ".join(bits)
+		var icon := RelicIcon.for_icon(str(d.get("icon", "brush")), Color(str(d.get("color", "#b8b2c8"))), 76)
 		var card := ChoiceCard.make(str(d.get("name", id)), body, Color(str(d.get("color", "#b8b2c8"))), icon, footer)
 		UIKit.expand(card)
 		card.disabled = not available
@@ -106,15 +112,6 @@ func _set_difficulty(id: String) -> void:
 		var d: Dictionary = DB.difficulty(id)
 		var bonus := int(round((float(d.get("lumens_mult", 1.0)) - 1.0) * 100.0))
 		_diff_desc.text = str(d.get("desc", "")) + ("  Lumens +%d%%." % bonus if bonus > 0 else "")
-
-
-func _medallion(name_text: String, color: Color) -> RelicIcon:
-	var r := RelicIcon.new()
-	var words := name_text.replace("The ", "").split(" ")
-	r.glyph = str(words[0]).substr(0, 2).to_upper() if words.size() > 0 else "?"
-	r.ring = color
-	r.custom_minimum_size = Vector2(76, 76)
-	return r
 
 
 func _select(id: String) -> void:

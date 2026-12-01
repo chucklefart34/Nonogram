@@ -573,6 +573,11 @@ func _enemy_panel() -> Control:
 	var v := UIKit.vbox(8)
 	p.add_child(v)
 	var row := UIKit.hbox(10)
+	var ekey := str(session.boss.get("icon", "crown")) if session.is_boss() \
+		else str(DB.combat.get("enemy_icons", {}).get(str(session.enemy.get("name", "")), "drop"))
+	var ecol := Color(str(session.boss.get("color", "#c2412d"))) if session.is_boss() \
+		else (UIKit.RED if session.node_type() == "elite" else UIKit.PURPLE)
+	row.add_child(RelicIcon.for_icon(ekey, ecol, 54))
 	enemy_name_label = UIKit.label("", UIKit.FS_LARGE, _title_color())
 	enemy_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	enemy_name_label.clip_text = true
@@ -624,6 +629,13 @@ func _trait_tag(id: String) -> Control:
 	for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(fc, col.darkened(0.35))
 	b.tooltip_text = session.trait_text(id)
+	if d.has("icon"):
+		var ic := RelicIcon.for_icon(str(d["icon"]), col, 30)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.position = Vector2(4, 3)
+		b.add_child(ic)
+		for st in ["normal", "hover", "pressed"]:
+			(b.get_theme_stylebox(st) as StyleBoxFlat).content_margin_left = 38
 	b.pressed.connect(func() -> void: toast("%s: %s" % [d.get("name", id), session.trait_text(id)], "info"))
 	return b
 

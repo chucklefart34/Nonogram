@@ -7,6 +7,10 @@ extends Control
 var kind := "heart"
 var color := Color.WHITE
 
+## HUD kinds drawn with the detailed pictograms instead of plain shapes.
+const PICT := {"heart": "heart", "coin": "coin", "hint": "bulb", "shield": "shield", "star": "star",
+	"streak": "bolt", "lumen": "gem", "lock": "lock", "clock": "watch", "gear": "gear", "bag": "pouch", "map": "scroll"}
+
 
 static func make(p_kind: String, p_size: float = 32.0, p_color: Color = Color(0, 0, 0, 0)) -> GameIcon:
 	var g := GameIcon.new()
@@ -47,6 +51,9 @@ func _draw() -> void:
 	var o := (size - Vector2(s, s)) * 0.5
 	var c := o + Vector2(s, s) * 0.5
 	var r := s * 0.5
+	if PICT.has(kind):
+		Pictogram.paint(self, PICT[kind], Rect2(o + Vector2(s, s) * 0.04, Vector2(s, s) * 0.92), color, color.a)
+		return
 	match kind:
 		"heart", "heart_empty":
 			var pts := PackedVector2Array()

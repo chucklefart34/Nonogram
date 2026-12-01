@@ -80,36 +80,42 @@
       "color": "#6f6553",
       "desc": "Blocks {armor} damage from every attack.",
       "armor": 3,
-      "armor_per_stage": 1
+      "armor_per_stage": 1,
+      "icon": "shield"
     },
     "regenerating": {
       "name": "Regenerating",
       "color": "#4c8a37",
       "desc": "Heals {regen_pct}% of its max HP after each attack it survives.",
-      "regen": 0.12
+      "regen": 0.12,
+      "icon": "sprout"
     },
     "thorny": {
       "name": "Thorny",
       "color": "#c2412d",
-      "desc": "Each wrong cell counts as 2 mistakes."
+      "desc": "Each wrong cell counts as 2 mistakes.",
+      "icon": "thorn"
     },
     "slippery": {
       "name": "Slippery",
       "color": "#3f7fb8",
       "desc": "Your speed multiplier is capped at x1.5.",
-      "speed_cap": 1.5
+      "speed_cap": 1.5,
+      "icon": "wave"
     },
     "hasty": {
       "name": "Hasty",
       "color": "#d9822b",
       "desc": "Has 1 less patience.",
-      "patience": -1
+      "patience": -1,
+      "icon": "bolt"
     },
     "warded": {
       "name": "Warded",
       "color": "#7a3d8f",
       "desc": "Your first attack deals half damage.",
-      "first_hit": 0.5
+      "first_hit": 0.5,
+      "icon": "ofuda"
     }
   },
   "trait_count": {
@@ -137,5 +143,28 @@
       1,
       2
     ]
+  },
+  "enemy_icons": {
+    "Ink Blot": "drop",
+    "Smudge": "cloud",
+    "Paper Moth": "moth",
+    "Scribbler": "pencil",
+    "Dog-Ear": "page",
+    "Inkling": "drop",
+    "Margin Wraith": "mask",
+    "Blotted Knight": "sword",
+    "Errata Hound": "eye",
+    "Palimpsest": "scroll",
+    "The Riddle": "dice",
+    "Cipher Shade": "moon"
+  },
+  "node_icons": {
+    "puzzle": "grid",
+    "elite": "mask",
+    "boss": "crown",
+    "shop": "pouch",
+    "event": "scroll",
+    "rest": "campfire",
+    "challenge": "target"
   }
 }

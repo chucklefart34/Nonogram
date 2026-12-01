@@ -122,10 +122,10 @@ func _node_card(run: RunState, node: Dictionary) -> ChoiceCard:
 		body = (body + "\n" if not body.is_empty() else "") + "Modifiers: " + ", ".join(mod_names)
 	if int(node.get("parts", 1)) > 1 and type != "boss":
 		body += "  (%d puzzles)" % int(node["parts"])
-	var icon := RelicIcon.new()
-	icon.glyph = str(info["letter"])
-	icon.ring = color
-	icon.custom_minimum_size = Vector2(72, 72)
+	var ikey := str(DB.combat.get("node_icons", {}).get(type, "grid"))
+	if type == "boss":
+		ikey = str(DB.boss(str(node.get("boss", ""))).get("icon", "crown"))
+	var icon := RelicIcon.for_icon(ikey, color, 72)
 	var card := ChoiceCard.make(title_text, body, color, icon, footer)
 	if not mods.is_empty():
 		var tips := []
@@ -242,7 +242,6 @@ class MapTrack:
 		var step_w := (size.x - pad * 2.0) / float(maxi(1, n - 1))
 		draw_line(Vector2(pad, y), Vector2(size.x - pad, y), Color(UIKit.INK, 0.18), 3.0)
 		draw_line(Vector2(pad, y), Vector2(pad + step_w * run.step, y), UIKit.GOLD, 4.0)
-		var font := get_theme_default_font()
 		for i in n:
 			var c := Vector2(pad + step_w * i, y)
 			var opts: Array = run.map[i]
@@ -263,10 +262,16 @@ class MapTrack:
 					col = Color(UIKit.GOLD, 0.6)
 				r = maxf(r, 26.0)
 			draw_circle(c, r + 3.0, UIKit.BG)
-			draw_circle(c, r, col)
+			var key := ""
+			if letter == "B":
+				key = "crown"
+			elif i < run.step and i < run.path.size():
+				key = str(DB.combat.get("node_icons", {}).get(str(run.path[i]), ""))
+			if key.is_empty():
+				draw_circle(c, r, col)
+			else:
+				draw_circle(c, r, col.lightened(0.7))
+				Pictogram.paint(self, key, Rect2(c - Vector2(r, r) * 0.68, Vector2(r, r) * 1.36), col, col.a)
 			draw_arc(c, r, 0, TAU, 32, Color(UIKit.INK, 0.7), 2.0, true)
 			if i == run.step:
 				draw_arc(c, r + 7.0, 0, TAU, 32, Color(UIKit.GOLD, 0.4), 3.0, true)
-			var fs := 24
-			var ts := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-			draw_string(font, c + Vector2(-ts.x / 2.0, fs * 0.36), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UIKit.BG)

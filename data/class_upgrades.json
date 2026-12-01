@@ -1,0 +1,295 @@
+{
+  "_doc": "Per-class permanent upgrades bought with Lumens. Level n -> n+1 costs round(base_cost * growth^n). per_level effects are multiplied by the owned level: 'base' (hearts/coins/hints), 'stats' (run stats), 'start_upgrades' (upgrade ids granted at run start, one copy per level).",
+  "tracks": {
+    "apprentice": [
+      {
+        "id": "appr_heart",
+        "name": "Sturdy Spirit",
+        "icon": "heart",
+        "max": 3,
+        "base_cost": 40,
+        "growth": 2.0,
+        "per_level": {
+          "base": {
+            "hearts": 1
+          }
+        },
+        "desc": "+1 max heart per level."
+      },
+      {
+        "id": "appr_coins",
+        "name": "Pocket Money",
+        "icon": "coin",
+        "max": 5,
+        "base_cost": 15,
+        "growth": 1.7,
+        "per_level": {
+          "base": {
+            "coins": 5
+          }
+        },
+        "desc": "+5 starting coins per level."
+      },
+      {
+        "id": "appr_hints",
+        "name": "Study Notes",
+        "icon": "bulb",
+        "max": 3,
+        "base_cost": 25,
+        "growth": 1.9,
+        "per_level": {
+          "base": {
+            "hints": 1
+          }
+        },
+        "desc": "+1 starting hint per level."
+      },
+      {
+        "id": "appr_damage",
+        "name": "Clean Lines",
+        "icon": "brush",
+        "max": 5,
+        "base_cost": 30,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "damage_mult": 0.05
+          }
+        },
+        "desc": "+5% attack damage per level."
+      }
+    ],
+    "scholar": [
+      {
+        "id": "sch_hints",
+        "name": "Annotated Margins",
+        "icon": "book",
+        "max": 5,
+        "base_cost": 20,
+        "growth": 1.7,
+        "per_level": {
+          "base": {
+            "hints": 1
+          }
+        },
+        "desc": "+1 starting hint per level."
+      },
+      {
+        "id": "sch_insight",
+        "name": "Insight",
+        "icon": "eye",
+        "max": 5,
+        "base_cost": 30,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "damage_per_cell": 0.1
+          }
+        },
+        "desc": "+0.1 damage per correct cell per level."
+      },
+      {
+        "id": "sch_patience",
+        "name": "Patient Study",
+        "icon": "teacup",
+        "max": 2,
+        "base_cost": 60,
+        "growth": 2.2,
+        "per_level": {
+          "stats": {
+            "patience_bonus": 1
+          }
+        },
+        "desc": "Enemies have +1 patience per level."
+      },
+      {
+        "id": "sch_headstart",
+        "name": "Margin Notes",
+        "icon": "arrows",
+        "max": 3,
+        "base_cost": 45,
+        "growth": 2.0,
+        "per_level": {
+          "start_upgrades": [
+            "head_start"
+          ]
+        },
+        "desc": "Start each run with a copy of Head Start per level."
+      }
+    ],
+    "gambler": [
+      {
+        "id": "gam_luck",
+        "name": "Loaded Dice",
+        "icon": "dice",
+        "max": 5,
+        "base_cost": 20,
+        "growth": 1.7,
+        "per_level": {
+          "stats": {
+            "coin_mult": 0.1
+          }
+        },
+        "desc": "+10% coins from fights per level."
+      },
+      {
+        "id": "gam_purse",
+        "name": "Deep Pockets",
+        "icon": "pouch",
+        "max": 5,
+        "base_cost": 15,
+        "growth": 1.7,
+        "per_level": {
+          "base": {
+            "coins": 10
+          }
+        },
+        "desc": "+10 starting coins per level."
+      },
+      {
+        "id": "gam_reroll",
+        "name": "Sleight of Hand",
+        "icon": "fan",
+        "max": 3,
+        "base_cost": 35,
+        "growth": 2.0,
+        "per_level": {
+          "stats": {
+            "free_rerolls": 1
+          }
+        },
+        "desc": "+1 free shop reroll per level."
+      },
+      {
+        "id": "gam_streak",
+        "name": "Lucky Streak",
+        "icon": "flame",
+        "max": 2,
+        "base_cost": 60,
+        "growth": 2.2,
+        "per_level": {
+          "start_upgrades": [
+            "hot_streak"
+          ]
+        },
+        "desc": "Start each run with a copy of Hot Streak per level."
+      }
+    ],
+    "perfectionist": [
+      {
+        "id": "per_strike",
+        "name": "Flawless Strike",
+        "icon": "target",
+        "max": 5,
+        "base_cost": 30,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "perfect_damage_mult": 0.15
+          }
+        },
+        "desc": "+15% damage on perfect attacks per level."
+      },
+      {
+        "id": "per_lines",
+        "name": "Exact Lines",
+        "icon": "ruler",
+        "max": 5,
+        "base_cost": 25,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "line_damage": 1
+          }
+        },
+        "desc": "+1 damage per exactly-right line per level."
+      },
+      {
+        "id": "per_shield",
+        "name": "Second Chance",
+        "icon": "shield",
+        "max": 2,
+        "base_cost": 70,
+        "growth": 2.3,
+        "per_level": {
+          "stats": {
+            "mistake_tolerance": 1
+          }
+        },
+        "desc": "+1 free mistake per attack per level."
+      },
+      {
+        "id": "per_proof",
+        "name": "Proofreading",
+        "icon": "glasses",
+        "max": 1,
+        "base_cost": 120,
+        "growth": 2.0,
+        "per_level": {
+          "start_upgrades": [
+            "proofreader"
+          ]
+        },
+        "desc": "Start each run with Proofreader."
+      }
+    ],
+    "speedrunner": [
+      {
+        "id": "spd_cap",
+        "name": "Adrenal Rush",
+        "icon": "sun",
+        "max": 5,
+        "base_cost": 25,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "speed_cap_bonus": 0.1
+          }
+        },
+        "desc": "+0.1 to your maximum speed multiplier per level."
+      },
+      {
+        "id": "spd_par",
+        "name": "Practiced",
+        "icon": "hourglass",
+        "max": 5,
+        "base_cost": 20,
+        "growth": 1.7,
+        "per_level": {
+          "stats": {
+            "par_mult": 0.05
+          }
+        },
+        "desc": "+5% par time per level."
+      },
+      {
+        "id": "spd_pace",
+        "name": "War Pace",
+        "icon": "drum",
+        "max": 4,
+        "base_cost": 35,
+        "growth": 1.9,
+        "per_level": {
+          "stats": {
+            "fight_momentum": 0.05
+          }
+        },
+        "desc": "+5% damage per attack already made this fight, per level."
+      },
+      {
+        "id": "spd_heart",
+        "name": "Second Wind",
+        "icon": "cloud",
+        "max": 2,
+        "base_cost": 50,
+        "growth": 2.2,
+        "per_level": {
+          "base": {
+            "hearts": 1
+          }
+        },
+        "desc": "+1 max heart per level."
+      }
+    ]
+  }
+}

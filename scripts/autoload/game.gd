@@ -479,6 +479,13 @@ func buy_unlock(id: String) -> bool:
 	return false
 
 
+func buy_track(id: String) -> bool:
+	if profile.buy_track(id):
+		save_profile()
+		return true
+	return false
+
+
 func reset_progress() -> void:
 	profile = MetaProfile.new()
 	Saves.clear_run()

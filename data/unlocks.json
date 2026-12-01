@@ -1,35 +1,192 @@
 {
   "_doc": "Permanent unlocks bought with Lumens. 'stats' and 'base' are applied to every new run.",
   "unlocks": [
-    {"id": "class_scholar", "category": "Classes", "name": "The Scholar", "cost": 40, "desc": "Unlock the Scholar class."},
-    {"id": "class_gambler", "category": "Classes", "name": "The Gambler", "cost": 60, "desc": "Unlock the Gambler class."},
-    {"id": "class_perfectionist", "category": "Classes", "name": "The Perfectionist", "cost": 80, "desc": "Unlock the Perfectionist class."},
-    {"id": "class_speedrunner", "category": "Classes", "name": "The Speedrunner", "cost": 80, "desc": "Unlock the Speedrunner class."},
-
-    {"id": "relics_arcane", "category": "Relics", "name": "Arcane Collection", "cost": 70, "desc": "Adds 5 new relics to the pool."},
-    {"id": "relics_vault", "category": "Relics", "name": "Legendary Vault", "cost": 150, "requires": "relics_arcane", "desc": "Adds 3 legendary relics to the pool."},
-
-    {"id": "bonus_coins_1", "category": "Starting Bonuses", "name": "Nest Egg", "cost": 30, "desc": "Start every run with +10 coins.", "base": {"coins": 10}},
-    {"id": "bonus_coins_2", "category": "Starting Bonuses", "name": "Inheritance", "cost": 60, "requires": "bonus_coins_1", "desc": "Start every run with another +15 coins.", "base": {"coins": 15}},
-    {"id": "bonus_hint", "category": "Starting Bonuses", "name": "Cheat Sheet", "cost": 45, "desc": "Start every run with +1 hint.", "base": {"hints": 1}},
-    {"id": "bonus_heart", "category": "Starting Bonuses", "name": "Thick Parchment", "cost": 90, "desc": "+1 max heart in every run.", "stats": {"max_hearts": 1}},
-    {"id": "bonus_shop", "category": "Starting Bonuses", "name": "Trade Routes", "cost": 70, "desc": "Shops stock one extra relic.", "stats": {"shop_slots": 1}},
-
-    {"id": "theme_midnight", "category": "Puzzle Themes", "name": "Midnight Theme", "cost": 25, "desc": "A slate-blue board with glowing ink.", "theme": "midnight"},
-    {"id": "theme_sakura", "category": "Puzzle Themes", "name": "Sakura Theme", "cost": 35, "desc": "Soft petals and plum ink.", "theme": "sakura"},
-    {"id": "theme_verdant", "category": "Puzzle Themes", "name": "Verdant Theme", "cost": 35, "desc": "Moss paper and forest ink.", "theme": "verdant"},
-    {"id": "theme_ember", "category": "Puzzle Themes", "name": "Ember Theme", "cost": 50, "desc": "Charcoal paper and molten gold.", "theme": "ember"},
-
-    {"id": "mode_daily", "category": "Game Modes", "name": "Daily Challenge", "cost": 50, "desc": "One shared seed per day. How high can you score?"},
-    {"id": "mode_endless", "category": "Game Modes", "name": "Endless Mode", "cost": 100, "desc": "Stages never end. Grids grow up to 20x20."},
-
-    {"id": "heat_system", "category": "Challenges", "name": "Heat Challenges", "cost": 40, "desc": "Unlock Heat levels: harder runs for more Lumens. Winning at a Heat unlocks the next."}
+    {
+      "id": "class_scholar",
+      "category": "Classes",
+      "name": "The Scholar",
+      "cost": 40,
+      "desc": "Unlock the Scholar class.",
+      "icon": "book"
+    },
+    {
+      "id": "class_gambler",
+      "category": "Classes",
+      "name": "The Gambler",
+      "cost": 60,
+      "desc": "Unlock the Gambler class.",
+      "icon": "dice"
+    },
+    {
+      "id": "class_perfectionist",
+      "category": "Classes",
+      "name": "The Perfectionist",
+      "cost": 80,
+      "desc": "Unlock the Perfectionist class.",
+      "icon": "target"
+    },
+    {
+      "id": "class_speedrunner",
+      "category": "Classes",
+      "name": "The Speedrunner",
+      "cost": 80,
+      "desc": "Unlock the Speedrunner class.",
+      "icon": "dragonfly"
+    },
+    {
+      "id": "relics_arcane",
+      "category": "Relics",
+      "name": "Arcane Collection",
+      "cost": 70,
+      "desc": "Adds 5 new relics to the pool.",
+      "icon": "gem"
+    },
+    {
+      "id": "relics_vault",
+      "category": "Relics",
+      "name": "Legendary Vault",
+      "cost": 150,
+      "requires": "relics_arcane",
+      "desc": "Adds 3 legendary relics to the pool.",
+      "icon": "key"
+    },
+    {
+      "id": "bonus_coins_1",
+      "category": "Starting Bonuses",
+      "name": "Nest Egg",
+      "cost": 30,
+      "desc": "Start every run with +10 coins.",
+      "base": {
+        "coins": 10
+      },
+      "icon": "coin"
+    },
+    {
+      "id": "bonus_coins_2",
+      "category": "Starting Bonuses",
+      "name": "Inheritance",
+      "cost": 60,
+      "requires": "bonus_coins_1",
+      "desc": "Start every run with another +15 coins.",
+      "base": {
+        "coins": 15
+      },
+      "icon": "pouch"
+    },
+    {
+      "id": "bonus_hint",
+      "category": "Starting Bonuses",
+      "name": "Cheat Sheet",
+      "cost": 45,
+      "desc": "Start every run with +1 hint.",
+      "base": {
+        "hints": 1
+      },
+      "icon": "bulb"
+    },
+    {
+      "id": "bonus_heart",
+      "category": "Starting Bonuses",
+      "name": "Thick Parchment",
+      "cost": 90,
+      "desc": "+1 max heart in every run.",
+      "stats": {
+        "max_hearts": 1
+      },
+      "icon": "heart"
+    },
+    {
+      "id": "bonus_shop",
+      "category": "Starting Bonuses",
+      "name": "Trade Routes",
+      "cost": 70,
+      "desc": "Shops stock one extra relic.",
+      "stats": {
+        "shop_slots": 1
+      },
+      "icon": "lantern"
+    },
+    {
+      "id": "theme_midnight",
+      "category": "Puzzle Themes",
+      "name": "Midnight Theme",
+      "cost": 25,
+      "desc": "A slate-blue board with glowing ink.",
+      "theme": "midnight",
+      "icon": "moon"
+    },
+    {
+      "id": "theme_sakura",
+      "category": "Puzzle Themes",
+      "name": "Sakura Theme",
+      "cost": 35,
+      "desc": "Soft petals and plum ink.",
+      "theme": "sakura",
+      "icon": "flower"
+    },
+    {
+      "id": "theme_verdant",
+      "category": "Puzzle Themes",
+      "name": "Verdant Theme",
+      "cost": 35,
+      "desc": "Moss paper and forest ink.",
+      "theme": "verdant",
+      "icon": "leaf"
+    },
+    {
+      "id": "theme_ember",
+      "category": "Puzzle Themes",
+      "name": "Ember Theme",
+      "cost": 50,
+      "desc": "Charcoal paper and molten gold.",
+      "theme": "ember",
+      "icon": "flame"
+    },
+    {
+      "id": "mode_daily",
+      "category": "Game Modes",
+      "name": "Daily Challenge",
+      "cost": 50,
+      "desc": "One shared seed per day. How high can you score?",
+      "icon": "sun"
+    },
+    {
+      "id": "mode_endless",
+      "category": "Game Modes",
+      "name": "Endless Mode",
+      "cost": 100,
+      "desc": "Stages never end. Grids grow up to 20x20.",
+      "icon": "spiral"
+    },
+    {
+      "id": "heat_system",
+      "category": "Challenges",
+      "name": "Heat Challenges",
+      "cost": 40,
+      "desc": "Unlock Heat levels: harder runs for more Lumens. Winning at a Heat unlocks the next.",
+      "icon": "flame"
+    }
   ],
   "heat_levels": [
-    {"level": 1, "desc": "-1 max heart."},
-    {"level": 2, "desc": "Modifiers appear far more often."},
-    {"level": 3, "desc": "-1 free mistake per puzzle."},
-    {"level": 4, "desc": "Shop prices +25%."},
-    {"level": 5, "desc": "Bosses gain an extra modifier."}
+    {
+      "level": 1,
+      "desc": "-1 max heart."
+    },
+    {
+      "level": 2,
+      "desc": "Modifiers appear far more often."
+    },
+    {
+      "level": 3,
+      "desc": "-1 free mistake per puzzle."
+    },
+    {
+      "level": 4,
+      "desc": "Shop prices +25%."
+    },
+    {
+      "level": 5,
+      "desc": "Bosses gain an extra modifier."
+    }
   ]
 }

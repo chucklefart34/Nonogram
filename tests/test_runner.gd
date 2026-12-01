@@ -38,6 +38,8 @@ func _ready() -> void:
 		"test_traits",
 		"test_war_drum",
 		"test_balance_simulation",
+		"test_class_upgrades",
+		"test_icons_valid",
 	]
 	for t in tests:
 		_current = t
@@ -704,12 +706,12 @@ func test_traits() -> void:
 
 
 func test_war_drum() -> void:
-	var s := _fight_with_traits([], ["war_drum"])
+	var s := _fight_with_traits([], ["drumbeat"])
 	s.enemy["hp"] = 99999
 	var m1 := float(_perfect_attack(s)["bonus"])
 	s.conclude_attack()
 	var m2 := float(_perfect_attack(s)["bonus"])
-	check(is_equal_approx(m2, m1 * 1.1), "War Drum: +10%% damage on the 2nd attack (%.2f -> %.2f)" % [m1, m2])
+	check(is_equal_approx(m2, m1 * 1.1), "Drumbeat: +10%% damage on the 2nd attack (%.2f -> %.2f)" % [m1, m2])
 
 
 ## Plays full runs at several skill levels and prints hearts lost. Asserts a
@@ -760,3 +762,57 @@ func test_balance_simulation() -> void:
 			print("  balance %-8s speed x%.1f: %d/4 wins, %.1f hearts lost/run, %.1f attacks/run" % [d, 1.0 / tf, wins, lost_total / 4.0, attacks / 4.0])
 			if tf <= 0.5:
 				check(wins == 4, "%s: a strong player wins (%d/4)" % [d, wins])
+
+
+# --- Class upgrades + icons ------------------------------------------------------
+
+func test_class_upgrades() -> void:
+	var p := MetaProfile.new()
+	p.lumens = 100000
+	var t: Dictionary = DB.track("appr_coins")
+	check(not t.is_empty(), "track exists")
+	var last := 0
+	for lvl in int(t["max"]):
+		var cost := p.track_cost("appr_coins")
+		check(cost == int(round(float(t["base_cost"]) * pow(float(t["growth"]), lvl))), "exponential cost at level %d (%d)" % [lvl, cost])
+		check(cost > last, "each level costs more")
+		last = cost
+		check(p.buy_track("appr_coins"), "buy level %d" % (lvl + 1))
+	check(p.track_cost("appr_coins") == -1 and not p.buy_track("appr_coins"), "maxed")
+	p.buy_track("appr_heart")
+	p.buy_track("sch_headstart")
+	var base := DB.class_def("apprentice").get("base", {})
+	var r := RunState.create("apprentice", "standard", 0, 7, p)
+	check(r.coins == int(base.get("coins", 10)) + 5 * int(t["max"]), "coin track applied (%d)" % r.coins)
+	check(r.max_hearts() == int(base.get("hearts", 5)) + 1 and r.hearts == r.max_hearts(), "heart track applied")
+	check(r.upgrade_count("head_start") == 0, "other classes' tracks don't apply")
+	var r2 := RunState.create("scholar", "standard", 0, 7, p)
+	check(r2.upgrade_count("head_start") == 1, "start_upgrades granted for the right class")
+	var poor := MetaProfile.new()
+	poor.lumens = 1
+	check(not poor.buy_track("appr_coins") and poor.lumens == 1, "can't buy without Lumens")
+	var round_trip := MetaProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(round_trip.track_level("appr_coins") == int(t["max"]) and round_trip.track_level("appr_heart") == 1, "levels saved")
+	for cid in DB.class_order:
+		check(DB.tracks_for(str(cid)).size() >= 4, "%s has upgrade tracks" % cid)
+
+
+func test_icons_valid() -> void:
+	var probe := Pictogram.new()
+	for k in Pictogram.KEYS:
+		check(probe.has_method("_" + str(k)), "pictogram %s implemented" % k)
+	for id in DB.relic_order:
+		check(Pictogram.KEYS.has(str(DB.relic(id).get("icon", ""))), "relic %s has an icon" % id)
+	for id in DB.upgrade_order:
+		check(Pictogram.KEYS.has(str(DB.upgrade(id).get("icon", ""))), "upgrade %s has an icon" % id)
+	for id in DB.class_order:
+		check(Pictogram.KEYS.has(str(DB.class_def(id).get("icon", ""))), "class %s has an icon" % id)
+	for id in DB.unlock_order:
+		check(Pictogram.KEYS.has(str(DB.unlock(id).get("icon", ""))), "unlock %s has an icon" % id)
+	for cid in DB.class_tracks:
+		for t in DB.class_tracks[cid]:
+			check(Pictogram.KEYS.has(str(t.get("icon", ""))), "track %s has an icon" % t.get("id", ""))
+	for tid in DB.combat.get("enemy_traits", {}):
+		check(Pictogram.KEYS.has(str(DB.combat["enemy_traits"][tid].get("icon", ""))), "trait %s has an icon" % tid)
+	for n in DB.combat.get("enemy_icons", {}):
+		check(Pictogram.KEYS.has(str(DB.combat["enemy_icons"][n])), "enemy %s icon" % n)

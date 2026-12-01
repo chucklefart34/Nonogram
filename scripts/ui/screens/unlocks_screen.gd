@@ -13,7 +13,7 @@ func build() -> void:
 	head.add_child(_lumens)
 	v.add_child(head)
 	var tabs := UIKit.hbox(10)
-	for t in [["unlocks", "Unlocks"], ["relics", "Relics"], ["stats", "Statistics"]]:
+	for t in [["unlocks", "Unlocks"], ["classes", "Classes"], ["relics", "Relics"], ["stats", "Statistics"]]:
 		var b := UIKit.button(str(t[1]), _set_tab.bind(str(t[0])), "PrimaryButton" if _tab == t[0] else "Button", 76)
 		UIKit.expand(b)
 		tabs.add_child(b)
@@ -22,6 +22,8 @@ func build() -> void:
 	match _tab:
 		"unlocks":
 			_build_unlocks(content)
+		"classes":
+			_build_classes(content)
 		"relics":
 			_build_relics(content)
 		"stats":
@@ -64,7 +66,9 @@ func _build_unlocks(content: VBoxContainer) -> void:
 			else:
 				foot = "%d Lumens" % int(u.get("cost", 0))
 				color = UIKit.GOLD if p.can_buy(id) else UIKit.PURPLE
-			var icon := GameIcon.make("star" if owned else ("lumen" if p.can_buy(id) else "lock"), 56)
+			var ic_col := UIKit.GREEN if owned else (UIKit.GOLD if p.can_buy(id) else UIKit.TEXT_DIM)
+			var icon := RelicIcon.for_icon(str(u.get("icon", "star")), ic_col, 60)
+			icon.dim = not owned and not p.can_buy(id)
 			var card := ChoiceCard.make(str(u.get("name", id)), str(u.get("desc", "")), color, icon, foot)
 			UIKit.expand(card)
 			card.disabled = owned or not p.can_buy(id)
@@ -81,6 +85,70 @@ func _buy(id: String) -> void:
 		Haptics.success()
 		Burst.spawn(self, size / 2.0, UIKit.GOLD, 36, 480.0)
 		toast("Unlocked %s!" % str(DB.unlock(id).get("name", id)), "gold")
+		rebuild()
+	else:
+		AudioManager.play("error")
+
+
+func _build_classes(content: VBoxContainer) -> void:
+	var p: MetaProfile = Game.profile
+	content.add_child(UIKit.label("Permanent upgrades for each class. Every level costs more than the last.",
+		UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, true))
+	for cid in DB.class_order:
+		var cd: Dictionary = DB.class_def(str(cid))
+		var col := Color(str(cd.get("color", "#6f6553")))
+		var available := p.class_available(str(cid))
+		var m := p.class_mastery(str(cid))
+		var head := UIKit.hbox(12)
+		head.add_child(RelicIcon.for_icon(str(cd.get("icon", "brush")), col, 56))
+		var name_l := UIKit.label(str(cd.get("name", cid)), UIKit.FS_LARGE, col.darkened(0.2))
+		name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		UIKit.expand(name_l)
+		head.add_child(name_l)
+		var ml := UIKit.label("Mastery %d / %d" % [m.x, m.y] if available else "Locked", UIKit.FS_SMALL, UIKit.GOLD if available else UIKit.TEXT_DIM)
+		ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		head.add_child(ml)
+		content.add_child(head)
+		var grid := GridContainer.new()
+		grid.columns = 2 if wide else 1
+		grid.add_theme_constant_override("h_separation", 14)
+		grid.add_theme_constant_override("v_separation", 12)
+		for t in DB.tracks_for(str(cid)):
+			var tid := str(t.get("id", ""))
+			var lvl := p.track_level(tid)
+			var mx := int(t.get("max", 1))
+			var cost := p.track_cost(tid)
+			var foot := ""
+			var fcol := col
+			if not available:
+				foot = "Unlock the class first"
+				fcol = UIKit.TEXT_DIM
+			elif cost < 0:
+				foot = "Maxed"
+				fcol = UIKit.GREEN
+			else:
+				foot = "Level %d  ·  %d Lumens" % [lvl + 1, cost]
+				fcol = UIKit.GOLD if p.lumens >= cost else UIKit.PURPLE
+			var pips := ""
+			for k in mx:
+				pips += "●" if k < lvl else "○"
+			var icon := RelicIcon.for_icon(str(t.get("icon", "star")), col, 56, true)
+			icon.dim = lvl == 0
+			var card := ChoiceCard.make("%s   %s" % [t.get("name", tid), pips], str(t.get("desc", "")), fcol, icon, foot)
+			UIKit.expand(card)
+			card.disabled = not available or cost < 0 or p.lumens < cost
+			card.pressed.connect(_buy_track.bind(tid))
+			grid.add_child(card)
+		content.add_child(grid)
+
+
+func _buy_track(id: String) -> void:
+	if Game.buy_track(id):
+		AudioManager.play("unlock")
+		Haptics.success()
+		Burst.spawn(self, size / 2.0, UIKit.GOLD, 30, 420.0)
+		var t: Dictionary = DB.track(id)
+		toast("%s  Level %d!" % [t.get("name", id), Game.profile.track_level(id)], "gold")
 		rebuild()
 	else:
 		AudioManager.play("error")

@@ -49,6 +49,7 @@ var unlocks := {}
 var unlock_order: Array = []
 var heat_levels: Array = []
 var combat := {}
+var class_tracks := {}   # class id -> Array of track defs
 
 
 func _ready() -> void:
@@ -69,6 +70,7 @@ func reload() -> void:
 	_index(ul.get("unlocks", []), unlocks, unlock_order)
 	heat_levels = ul.get("heat_levels", [])
 	combat = _load("res://data/combat.json")
+	class_tracks = _load("res://data/class_upgrades.json").get("tracks", {})
 
 
 func _index(list: Array, into: Dictionary, order: Array) -> void:
@@ -132,6 +134,18 @@ func modifier(id: String) -> Dictionary:
 ## Combat tuning value from data/combat.json.
 func combat_num(key: String, default: float) -> float:
 	return float(combat.get(key, default))
+
+
+func tracks_for(class_id: String) -> Array:
+	return class_tracks.get(class_id, [])
+
+
+func track(track_id: String) -> Dictionary:
+	for cid in class_tracks:
+		for t in class_tracks[cid]:
+			if str(t.get("id", "")) == track_id:
+				return t
+	return {}
 
 
 func difficulty(id: String) -> Dictionary:

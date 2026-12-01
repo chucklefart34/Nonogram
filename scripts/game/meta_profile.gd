@@ -10,6 +10,7 @@ var max_heat: int = 0
 var stats := {}
 var wins_by_class := {}
 var daily_best := {}
+var class_levels := {}   # class upgrade track id -> owned level
 
 const STAT_KEYS := ["runs_started", "runs_won", "puzzles_solved", "perfect_puzzles", "bosses_defeated",
 	"best_score", "best_streak", "total_time", "cells_filled", "mistakes", "endless_best_stage", "lumens_earned"]
@@ -85,6 +86,64 @@ func bonus_base() -> Dictionary:
 	return out
 
 
+# --- Class upgrades -------------------------------------------------------------
+
+func track_level(track_id: String) -> int:
+	return int(class_levels.get(track_id, 0))
+
+
+## Cost of the next level: round(base_cost * growth^level), or -1 when maxed.
+func track_cost(track_id: String) -> int:
+	var t: Dictionary = DB.track(track_id)
+	var lvl := track_level(track_id)
+	if t.is_empty() or lvl >= int(t.get("max", 1)):
+		return -1
+	return int(round(float(t.get("base_cost", 20)) * pow(float(t.get("growth", 2.0)), lvl)))
+
+
+func can_buy_track(track_id: String) -> bool:
+	var cost := track_cost(track_id)
+	return cost >= 0 and lumens >= cost
+
+
+func buy_track(track_id: String) -> bool:
+	if not can_buy_track(track_id):
+		return false
+	lumens -= track_cost(track_id)
+	class_levels[track_id] = track_level(track_id) + 1
+	return true
+
+
+## Combined class-upgrade effects for a class: {"base": {}, "stats": {}, "start_upgrades": []}.
+func class_bonus(class_id: String) -> Dictionary:
+	var base := {}
+	var st := {}
+	var ups := []
+	for t in DB.tracks_for(class_id):
+		var lvl := track_level(str(t.get("id", "")))
+		if lvl <= 0:
+			continue
+		var per: Dictionary = t.get("per_level", {})
+		for k in per.get("base", {}):
+			base[k] = int(base.get(k, 0)) + int(per["base"][k]) * lvl
+		for k in per.get("stats", {}):
+			st[k] = float(st.get(k, 0.0)) + float(per["stats"][k]) * lvl
+		for u in per.get("start_upgrades", []):
+			for n in lvl:
+				ups.append(str(u))
+	return {"base": base, "stats": st, "start_upgrades": ups}
+
+
+## Levels owned / available across a class's tracks.
+func class_mastery(class_id: String) -> Vector2i:
+	var have := 0
+	var total := 0
+	for t in DB.tracks_for(class_id):
+		have += track_level(str(t.get("id", "")))
+		total += int(t.get("max", 1))
+	return Vector2i(have, total)
+
+
 func add_stat(key: String, amount: int) -> void:
 	stats[key] = int(stats.get(key, 0)) + amount
 
@@ -97,7 +156,7 @@ func to_dict() -> Dictionary:
 	return {
 		"lumens": lumens, "lifetime_lumens": lifetime_lumens, "unlocked": unlocked,
 		"discovered_relics": discovered_relics, "max_heat": max_heat, "stats": stats,
-		"wins_by_class": wins_by_class, "daily_best": daily_best,
+		"wins_by_class": wins_by_class, "daily_best": daily_best, "class_levels": class_levels,
 	}
 
 
@@ -113,4 +172,7 @@ static func from_dict(d: Dictionary) -> MetaProfile:
 		p.stats[k] = int(s[k])
 	p.wins_by_class = d.get("wins_by_class", {})
 	p.daily_best = d.get("daily_best", {})
+	var cl: Dictionary = d.get("class_levels", {})
+	for k in cl:
+		p.class_levels[str(k)] = int(cl[k])
 	return p

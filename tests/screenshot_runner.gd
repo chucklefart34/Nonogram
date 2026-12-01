@@ -29,6 +29,22 @@ func _run() -> void:
 	Game.goto("menu")
 	await _wait(0.6)
 	await _shot("03_menu_again")
+	Game.profile.lumens = 400
+	Game.profile.class_levels["appr_coins"] = 2
+	Game.goto("unlocks")
+	await _wait(0.4)
+	Game.main.current.set("_tab", "classes")
+	Game.main.current.call("rebuild")
+	await _wait(0.5)
+	await _shot("03b_classes")
+	var gal := Control.new()
+	gal.set_script(load("res://tests/icon_gallery.gd"))
+	get_tree().root.add_child(gal)
+	await _wait(0.4)
+	await _shot("03c_icons")
+	gal.queue_free()
+	Game.goto("menu")
+	await _wait(0.4)
 	Game.new_run("apprentice", "standard", 0, "hardest")
 	for u in ["ink_momentum", "line_reader", "empty_eye", "head_start", "proofreader", "line_breaker"]:
 		Game.run.add_upgrade(u)

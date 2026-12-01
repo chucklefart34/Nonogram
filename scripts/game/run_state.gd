@@ -59,11 +59,17 @@ static func create(p_class: String, p_mode: String, p_heat: int, p_seed: int, pr
 		r.meta_stats["max_hearts"] = float(r.meta_stats.get("max_hearts", 0.0)) - 1.0
 	if p_heat >= 3:
 		r.meta_stats["mistake_tolerance"] = float(r.meta_stats.get("mistake_tolerance", 0.0)) - 1.0
-	r.base_max_hearts = int(base.get("hearts", 5))
-	r.coins = int(base.get("coins", 10)) + int(bonus_base.get("coins", 0))
-	r.hints = int(base.get("hints", 2)) + int(bonus_base.get("hints", 0))
+	# Class upgrades bought with Lumens.
+	var cb := profile.class_bonus(p_class) if profile != null else {"base": {}, "stats": {}, "start_upgrades": []}
+	for k in cb["stats"]:
+		r.meta_stats[k] = float(r.meta_stats.get(k, 0.0)) + float(cb["stats"][k])
+	r.base_max_hearts = int(base.get("hearts", 5)) + int(cb["base"].get("hearts", 0))
+	r.coins = int(base.get("coins", 10)) + int(bonus_base.get("coins", 0)) + int(cb["base"].get("coins", 0))
+	r.hints = int(base.get("hints", 2)) + int(bonus_base.get("hints", 0)) + int(cb["base"].get("hints", 0))
 	for rid in cls.get("start_relics", []):
 		r.relics.append(str(rid))
+	for uid in cb["start_upgrades"]:
+		r.add_upgrade(str(uid))
 	r.hearts = r.max_hearts()
 	return r
 
