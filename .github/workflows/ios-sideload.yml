@@ -10,9 +10,6 @@ on:
       runner:
         description: "macOS runner label (macos-15-intel is reliable; macos-latest is arm64)"
         default: macos-15-intel
-  push:
-    branches: [main]
-    tags: ["v*"]
 
 env:
   GODOT_VERSION: 4.7.2
