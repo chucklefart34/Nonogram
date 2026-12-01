@@ -290,6 +290,64 @@
         },
         "desc": "+1 max heart per level."
       }
+    ],
+    "purist": [
+      {
+        "id": "pur_logic",
+        "name": "Pure Logic",
+        "icon": "grid",
+        "max": 5,
+        "base_cost": 30,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "damage_mult": 0.05
+          }
+        },
+        "desc": "+5% attack damage per level."
+      },
+      {
+        "id": "pur_hints",
+        "name": "Margin Scribbles",
+        "icon": "pencil",
+        "max": 3,
+        "base_cost": 25,
+        "growth": 1.9,
+        "per_level": {
+          "base": {
+            "hints": 1
+          }
+        },
+        "desc": "+1 starting hint per level."
+      },
+      {
+        "id": "pur_lines",
+        "name": "Clean Lines",
+        "icon": "ruler",
+        "max": 5,
+        "base_cost": 25,
+        "growth": 1.8,
+        "per_level": {
+          "stats": {
+            "line_damage": 1
+          }
+        },
+        "desc": "+1 damage per exactly-right line per level."
+      },
+      {
+        "id": "pur_heart",
+        "name": "Steady Mind",
+        "icon": "heart",
+        "max": 2,
+        "base_cost": 50,
+        "growth": 2.2,
+        "per_level": {
+          "base": {
+            "hearts": 1
+          }
+        },
+        "desc": "+1 max heart per level."
+      }
     ]
   }
 }

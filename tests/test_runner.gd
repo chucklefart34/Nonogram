@@ -44,6 +44,7 @@ func _ready() -> void:
 		"test_blessings",
 		"test_intents",
 		"test_special_cells",
+		"test_purist_random_boards",
 	]
 	for t in tests:
 		_current = t
@@ -999,3 +1000,32 @@ func test_special_cells() -> void:
 		kinds[rs.special[k]] = true
 		check(rs.board.cells[int(k)] == BoardState.UNKNOWN, "special cells start empty")
 	check(kinds.has("gold") and kinds.has("seal"), "each attack has gold leaf and a seal")
+
+
+func test_purist_random_boards() -> void:
+	var p := MetaProfile.new()
+	check(p.class_available("purist"), "Purist is available from the start")
+	for d in ["easy", "hard", "hardest"]:
+		var run := RunState.create("purist", "standard", 0, 99, p)
+		run.difficulty = d
+		var n := run.grid_size()
+		var s := PuzzleSession.new()
+		s.start(run, _node(n, n))
+		for k in 4:
+			check(s.glyph_id.is_empty(), "%s: Purist gets random boards" % d)
+			var r := NonogramSolver.solve(n, n, s.puzzle.row_clues, s.puzzle.col_clues)
+			check(int(r["status"]) == NonogramSolver.Status.SOLVED, "%s: random board is fair" % d)
+			s.enemy["hp"] = 99999
+			s.paused = false
+			for i in s.puzzle.cell_count():
+				if s.puzzle.solution[i] == 1:
+					s.act(i, "fill")
+			s.attack_elapsed = s.attack_par()
+			check((s.submit()["blessing"] as Dictionary).is_empty(), "%s: no blessings" % d)
+			s.run.hearts = 99
+			s.conclude_attack()
+	var ap := RunState.create("apprentice", "standard", 0, 99, p)
+	ap.difficulty = "hard"
+	var s2 := PuzzleSession.new()
+	s2.start(ap, _node(5, 5))
+	check(not s2.glyph_id.is_empty(), "other classes still get pictures")

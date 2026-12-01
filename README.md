@@ -17,7 +17,7 @@
 - **30 relics** (common → legendary) with real synergies, **40 stacking upgrades**, including streak upgrades that place free cells in their own colour,, **5 consumables**.
 - **8 puzzle modifiers**: Fog, Rush, Fragile, Inverted, Locked Cells, Heavy Ink, Perfect Run and Double Trouble. Each one is designed so the puzzle stays logically solvable.
 - **6 bosses** with their own mechanics: the Collector, Clockmaker, Trickster, Corrupted Grid, Archivist and the Grand Weaver.
-- **5 classes**: Apprentice, Scholar, Gambler, Perfectionist, Speedrunner.
+- **6 classes**: Apprentice, Purist (classic random puzzles for pure practice), Scholar, Gambler, Perfectionist, Speedrunner, each with its own permanent upgrade tree.
 - **Meta progression**: earn Lumens every run. Spend them on classes, relic sets, starting bonuses, board themes, the Daily Challenge, Endless Mode and Heat challenge levels.
 - **Streaks and combos**: perfect puzzles build a multiplier that boosts score and, with the right relics, coins.
 - **Adaptive UI**: a touch-first portrait layout on iPhone, and a three-column desktop layout on PC (relics | board | info). The layout switches automatically when the window is resized.

@@ -208,6 +208,8 @@ func _load_part(p: int) -> void:
 func _make_puzzle(w: int, h: int, seed_value: int) -> NonogramPuzzle:
 	glyph_id = ""
 	var pool: Array = DB.glyphs.get(str(w), []) if attack_mode and w == h else []
+	if bool(DB.class_def(run.class_id).get("random_boards", false)):
+		pool = []  # The Purist plays classic random puzzles
 	if pool.is_empty():
 		return PuzzleGenerator.generate(w, h, seed_value, float(node.get("smoothing", 0.5)))
 	var r := RandomNumberGenerator.new()

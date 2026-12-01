@@ -20,6 +20,28 @@
       "icon": "brush"
     },
     {
+      "id": "purist",
+      "name": "The Purist",
+      "color": "#5e5240",
+      "icon": "grid",
+      "desc": "Plays classic random nonograms: no hidden pictures, no blessings. Pure logic practice.",
+      "perks": [
+        "Random puzzles instead of hidden pictures",
+        "No picture blessings, +10% damage to make up for it",
+        "5 hearts, 3 hints, 10 coins"
+      ],
+      "base": {
+        "hearts": 5,
+        "hints": 3,
+        "coins": 10
+      },
+      "stats": {
+        "damage_mult": 0.1
+      },
+      "random_boards": true,
+      "start_relics": []
+    },
+    {
       "id": "scholar",
       "name": "The Scholar",
       "color": "#2f6fb0",
