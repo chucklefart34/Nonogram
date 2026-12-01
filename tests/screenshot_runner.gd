@@ -111,6 +111,7 @@ func _run() -> void:
 	await _mode_shots()
 	await _stats_shots()
 	await _stress_shots()
+	await _scroll_and_account_shots()
 	print("SCREENSHOTS DONE")
 	get_tree().quit(0)
 
@@ -292,3 +293,77 @@ func _collect_overflow(n: Node, vp: Rect2, bad: Array) -> void:
 				var b := c as Button
 				bad.append("'%s'@%s" % [b.text if not b.text.is_empty() else b.tooltip_text, str(r)])
 		_collect_overflow(c, vp, bad)
+
+
+## Touch-drag scrolling on a long summary, scroll memory across a rebuild,
+## and the Account screen.
+func _scroll_and_account_shots() -> void:
+	DisplayServer.window_set_size(Vector2i(590, 1278))
+	Game.main.clear_overlays()
+	var lines := []
+	for i in 12:
+		lines.append(["Bonus line %d" % (i + 1), 5 + i])
+	Game.last_summary = {"won": true, "class_id": "tinkerer", "stage_name": "The Inkwood", "score": 14615, "mode": "standard",
+		"stats": {"puzzles_solved": 8, "perfect_puzzles": 6, "time": 69.0}, "lumen_lines": lines, "lumens": 180,
+		"class_xp": 120, "achievements": ["first_ink", "win_easy", "hit_25", "slayer_25"],
+		"relics": ["golden_pencil", "lucky_eraser", "timekeeper", "double_ink", "piggy_bank", "spare_nib"]}
+	Game.goto("summary")
+	await _wait(1.0)
+	var sc := _first_scroll(Game.main.current)
+	if sc == null:
+		print("SCROLLTEST summary FAIL no scroll")
+	else:
+		var r := sc.get_global_rect()
+		var k := Vector2(DisplayServer.window_get_size()) / get_viewport().get_visible_rect().size
+		var start := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.8)
+		var ev := InputEventScreenTouch.new()
+		ev.index = 0
+		ev.pressed = true
+		ev.position = start * k
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+		var pos := start
+		for i in 12:
+			var d := InputEventScreenDrag.new()
+			d.index = 0
+			var nxt := pos + Vector2(0, -45)
+			d.position = nxt * k
+			d.relative = (nxt - pos) * k
+			pos = nxt
+			Input.parse_input_event(d)
+			await get_tree().process_frame
+		var up := InputEventScreenTouch.new()
+		up.index = 0
+		up.pressed = false
+		up.position = pos * k
+		Input.parse_input_event(up)
+		await _wait(0.3)
+		print("SCROLLTEST summary drag %s scroll=%d screen=%s" % ["ok" if sc.scroll_vertical > 150 else "FAIL", sc.scroll_vertical, Game.main.current.get_script().resource_path.get_file()])
+		await _shot("19_summary_scrolled")
+	# Scroll position survives a rebuild (e.g. after buying an upgrade).
+	Game.goto("unlocks", {"tab": "classes"})
+	await _wait(0.8)
+	var us := _first_scroll(Game.main.current)
+	if us != null:
+		us.scroll_vertical = 700
+		await _wait(0.2)
+		var before := us.scroll_vertical
+		Game.main.current.call("rebuild")
+		await _wait(0.3)
+		var after := _first_scroll(Game.main.current).scroll_vertical
+		print("SCROLLTEST keep %s before=%d after=%d" % ["ok" if before > 0 and absi(after - before) <= 2 else "FAIL", before, after])
+	# Account screen: sign-in form (pretend a server is configured).
+	var real_url: String = Online.server_url
+	Online.server_url = "https://example.invalid"
+	Game.goto("account")
+	await _wait(0.8)
+	await _shot("20_account_login")
+	Online.server_url = real_url
+
+
+func _first_scroll(n: Node) -> ScrollContainer:
+	for c in n.find_children("*", "ScrollContainer", true, false):
+		var s := c as ScrollContainer
+		if s != null and s.is_visible_in_tree() and s.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+			return s
+	return null

@@ -199,6 +199,25 @@ static func panel(color: Color = PANEL, radius: int = 22, pad: int = 20, border_
 	return p
 
 
+## Text field in the journal style (password fields hide their text).
+static func input(placeholder: String, secret: bool = false) -> LineEdit:
+	var e := LineEdit.new()
+	e.placeholder_text = placeholder
+	e.secret = secret
+	e.custom_minimum_size.y = TOUCH_MIN
+	e.add_theme_font_override("font", FONT_BODY)
+	e.add_theme_font_size_override("font_size", FS_BODY)
+	e.add_theme_color_override("font_color", TEXT)
+	e.add_theme_color_override("font_placeholder_color", TEXT_DIM)
+	e.add_theme_color_override("caret_color", INK)
+	e.add_theme_stylebox_override("normal", card(Color(1, 1, 1, 0.75), 12, 2, PANEL_LINE, 14))
+	e.add_theme_stylebox_override("focus", card(Color(1, 1, 1, 0.0), 12, 3, GOLD, 14))
+	e.virtual_keyboard_enabled = true
+	if secret:
+		e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_PASSWORD
+	return e
+
+
 static func vbox(sep: int = 12) -> VBoxContainer:
 	var b := VBoxContainer.new()
 	b.add_theme_constant_override("separation", sep)
@@ -239,7 +258,7 @@ static func expand(c: Control, h: bool = true, v: bool = false) -> Control:
 
 
 static func scroll(content: Control) -> ScrollContainer:
-	var s := ScrollContainer.new()
+	var s := DragScroll.new()
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -59,13 +59,15 @@ func _ready() -> void:
 		"test_achievements",
 		"test_run_history_and_stats",
 		"test_styles",
+		"test_locks_always_openable",
+		"test_online_sync",
 	]
 	for t in tests:
 		_current = t
 		var before := _failures
 		printerr("  RUN   ", t)
 		var t0 := Time.get_ticks_msec()
-		call(t)
+		await call(t)
 		printerr("  DONE  %s  %.1fs" % [t, (Time.get_ticks_msec() - t0) / 1000.0])
 		if _failures == before:
 			_passes += 1
@@ -1525,3 +1527,169 @@ func test_styles() -> void:
 	check(seen.size() >= 2, "surprise me varies the style")
 	Game.profile = real
 	Game.settings = saved
+
+
+func test_locks_always_openable() -> void:
+	for seed_i in 40:
+		var r := _new_run()
+		var s := _quiet_session()
+		s.start(r, _node(4 + seed_i % 3, 4 + seed_i % 3))
+		s.rng.seed = 900 + seed_i
+		# Several Bind intents in a row, like a long fight.
+		for k in 3:
+			s.call("_setup_locks", 0.5)
+		var rows := {}
+		var cols := {}
+		var ok_spread := true
+		for i in s.board.locked.size():
+			if s.board.locked[i] == 1:
+				var y := int(i / s.puzzle.width)
+				var x := i % s.puzzle.width
+				if rows.has(y) or cols.has(x):
+					ok_spread = false
+				rows[y] = true
+				cols[x] = true
+		check(ok_spread, "at most one lock per row/column (seed %d)" % seed_i)
+		# Only ever fill picture cells (never cross anything out): the whole
+		# picture must still be reachable.
+		var progress := true
+		var guard := 0
+		while progress and guard < 50:
+			progress = false
+			guard += 1
+			for i in s.puzzle.cell_count():
+				if s.puzzle.solution[i] == 1 and s.board.cells[i] != BoardState.FILLED and not s.board.is_locked(i):
+					s.act(i, "fill")
+					if s.board.cells[i] == BoardState.FILLED:
+						progress = true
+		var missing := 0
+		for i in s.puzzle.cell_count():
+			if s.puzzle.solution[i] == 1 and s.board.cells[i] != BoardState.FILLED:
+				missing += 1
+		check(missing == 0, "every picture cell reachable through locks (seed %d, %d stuck)" % [seed_i, missing])
+
+
+# --- Fake account server for the sync tests ---
+var _fs_users := {}
+var _fs_tokens := {}
+var _fs_saves := {}
+var _fs_n := 0
+
+
+func _fake_server(method: String, path: String, body: Dictionary, tok: String) -> Dictionary:
+	if path == "/v1/register" or path == "/v1/login":
+		var u := str(body.get("username", "")).to_lower()
+		if path == "/v1/register":
+			if _fs_users.has(u):
+				return {"ok": false, "status": 409, "error": "taken"}
+			_fs_users[u] = str(body.get("password", ""))
+		elif str(_fs_users.get(u, "\u0000")) != str(body.get("password", "")):
+			return {"ok": false, "status": 401, "error": "Wrong username or password."}
+		_fs_n += 1
+		var t := "tok%d" % _fs_n
+		_fs_tokens[t] = u
+		var sv: Dictionary = _fs_saves.get(u, {"rev": 0})
+		return {"ok": true, "status": 200, "username": u, "token": t, "rev": int(sv.get("rev", 0))}
+	if not _fs_tokens.has(tok):
+		return {"ok": false, "status": 401, "error": "Please log in again."}
+	var who := str(_fs_tokens[tok])
+	var cur: Dictionary = _fs_saves.get(who, {"rev": 0, "updated": 0, "device": "", "data": null})
+	match [method, path]:
+		["POST", "/v1/logout"]:
+			_fs_tokens.erase(tok)
+			return {"ok": true, "status": 200}
+		["GET", "/v1/save/meta"]:
+			return {"ok": true, "status": 200, "rev": int(cur["rev"])}
+		["GET", "/v1/save"]:
+			var out := cur.duplicate(true)
+			out["ok"] = true
+			out["status"] = 200
+			return out
+		["PUT", "/v1/save"]:
+			if not bool(body.get("force", false)) and int(body.get("base_rev", -1)) != int(cur["rev"]):
+				return {"ok": false, "status": 409, "rev": int(cur["rev"])}
+			_fs_saves[who] = {"rev": int(cur["rev"]) + 1, "updated": 1, "device": str(body.get("device", "")),
+				"data": JSON.parse_string(JSON.stringify(body["data"]))}
+			return {"ok": true, "status": 200, "rev": int(cur["rev"]) + 1}
+	return {"ok": false, "status": 404, "error": "nf"}
+
+
+func _online_reset() -> void:
+	Online.username = ""
+	Online.token = ""
+	Online.sync_rev = 0
+	Online.dirty = false
+	Online.conflict = {}
+	Online.busy = false
+
+
+func test_online_sync() -> void:
+	check(Online.decide_sync(false, 3, 3) == "none", "in sync")
+	check(Online.decide_sync(true, 3, 3) == "upload", "local changes upload")
+	check(Online.decide_sync(false, 3, 5) == "download", "cloud changes download")
+	check(Online.decide_sync(true, 3, 5) == "conflict", "both changed -> ask")
+	check(Online.decide_sync(true, 5, 0) == "force_upload", "cloud reset -> upload")
+	var real_profile := Game.profile
+	var real_path := Online.account_path
+	Online.account_path = "user://test_account.cfg"
+	Online.transport = Callable(self, "_fake_server")
+	_online_reset()
+	# Device A creates an account: its progress becomes the account's.
+	var a := MetaProfile.new()
+	a.stats["runs_started"] = 7
+	a.lumens = 300
+	Game.profile = a
+	var r: Dictionary = await Online.register("Tester_1", "secret1")
+	check(bool(r.get("ok", false)) and Online.logged_in(), "registered")
+	check(Online.sync_rev == 1 and not Online.dirty, "first upload (rev %d)" % Online.sync_rev)
+	check(int(_fs_saves["tester_1"]["data"]["lumens"]) == 300, "cloud holds device A's progress")
+	r = await Online.register("tester_1", "whatever1")
+	# (busy/taken) - should not log in a second time
+	check(not bool(r.get("ok", true)), "duplicate username refused")
+	# A plays more; the change uploads.
+	Online.token = "tok1"
+	Online.username = "tester_1"
+	Game.profile.lumens = 450
+	Game.save_profile()
+	check(Online.dirty, "profile change marks dirty")
+	await Online.sync()
+	check(Online.sync_rev == 2 and int(_fs_saves["tester_1"]["data"]["lumens"]) == 450, "change uploaded")
+	# Device B (fresh) logs in and simply receives the save.
+	_online_reset()
+	Game.profile = MetaProfile.new()
+	r = await Online.login("tester_1", "wrong!!")
+	check(not bool(r.get("ok", true)) and not Online.logged_in(), "wrong password refused")
+	r = await Online.login("TESTER_1", "secret1")
+	check(Online.logged_in() and Game.profile.lumens == 450 and int(Game.profile.stats.get("runs_started", 0)) == 7, "fresh device downloads the account save")
+	# Both devices change: the player is asked, nothing is overwritten.
+	_fs_saves["tester_1"]["rev"] = 3
+	_fs_saves["tester_1"]["data"]["lumens"] = 999
+	Game.profile.lumens = 5
+	Game.save_profile()
+	await Online.sync()
+	check(not Online.conflict.is_empty(), "conflict detected")
+	check(int(_fs_saves["tester_1"]["data"]["lumens"]) == 999, "cloud untouched while asking")
+	await Online.resolve_conflict(true)
+	check(Game.profile.lumens == 999 and Online.conflict.is_empty() and not Online.dirty, "kept the cloud copy")
+	# Keeping this device's copy instead overwrites the cloud.
+	_fs_saves["tester_1"]["rev"] = 4
+	Game.profile.lumens = 1234
+	Game.save_profile()
+	await Online.sync()
+	await Online.resolve_conflict(false)
+	check(int(_fs_saves["tester_1"]["data"]["lumens"]) == 1234 and not Online.dirty, "kept this device's copy")
+	# A device with progress logging in gets asked too.
+	_online_reset()
+	var c := MetaProfile.new()
+	c.stats["runs_started"] = 2
+	Game.profile = c
+	await Online.login("tester_1", "secret1")
+	check(not Online.conflict.is_empty(), "existing progress on login -> asked first")
+	await Online.logout()
+	check(not Online.logged_in(), "logged out")
+	Online.transport = Callable()
+	Online.account_path = real_path
+	_online_reset()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_account.cfg"))
+	Game.profile = real_profile
+	Game.save_profile()

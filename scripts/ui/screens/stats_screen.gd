@@ -42,7 +42,7 @@ func build() -> void:
 
 func _set_tab(t: String) -> void:
 	_tab = t
-	rebuild()
+	rebuild(false)
 
 
 # --- Helpers ---------------------------------------------------------------------

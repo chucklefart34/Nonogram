@@ -114,7 +114,7 @@ func _style_panel() -> Control:
 	_style_desc = UIKit.label("", UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	head.add_child(_style_desc)
 	sv.add_child(head)
-	var scroll := ScrollContainer.new()
+	var scroll := DragScroll.new()
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size.y = 104
 	var row := UIKit.hbox(8)

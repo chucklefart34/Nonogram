@@ -89,15 +89,53 @@ func _on_resized() -> void:
 	var w := _compute_wide(get_parent_area_size_safe())
 	if w != wide:
 		wide = w
-		rebuild()
+		rebuild(false)
 
 
-func rebuild() -> void:
+## Rebuilds the screen. By default every scroll area keeps its position
+## (buying an upgrade shouldn't jump you to the top); pass false for a fresh
+## page, e.g. when switching tabs.
+func rebuild(keep_scroll: bool = true) -> void:
+	var saved := _scroll_positions() if keep_scroll else []
 	UIKit.clear(self)
 	if fit_scale != 1.0:
 		_apply_fit(1.0, get_parent_area_size_safe())
 	_fit_shrunk_need = Vector2.ZERO
 	_do_build()
+	if not saved.is_empty():
+		_restore_scroll.call_deferred(saved)
+		_restore_scroll_later(saved)
+
+
+func _scroll_positions() -> Array:
+	var out := []
+	for sc in find_children("*", "ScrollContainer", true, false):
+		var c := sc as ScrollContainer
+		if c != null and not c.is_queued_for_deletion():
+			out.append(Vector2i(c.scroll_horizontal, c.scroll_vertical))
+	return out
+
+
+func _restore_scroll(saved: Array) -> void:
+	if not is_inside_tree():
+		return
+	var scs := find_children("*", "ScrollContainer", true, false)
+	var k := 0
+	for sc in scs:
+		var c := sc as ScrollContainer
+		if c == null or c.is_queued_for_deletion():
+			continue
+		if k >= saved.size():
+			break
+		var v: Vector2i = saved[k]
+		c.scroll_horizontal = v.x
+		c.scroll_vertical = v.y
+		k += 1
+
+
+func _restore_scroll_later(saved: Array) -> void:
+	await get_tree().process_frame
+	_restore_scroll(saved)
 
 
 func _do_build() -> void:

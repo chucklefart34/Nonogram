@@ -16,6 +16,7 @@ const SCREENS := {
 	"summary": "res://scripts/ui/screens/summary_screen.gd",
 	"unlocks": "res://scripts/ui/screens/unlocks_screen.gd",
 	"stats": "res://scripts/ui/screens/stats_screen.gd",
+	"account": "res://scripts/ui/screens/account_screen.gd",
 }
 
 const DEFAULT_SETTINGS := {

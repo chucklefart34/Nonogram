@@ -196,7 +196,7 @@
       "name": "Bind",
       "icon": "chain",
       "color": "#7a3d8f",
-      "desc": "Locks some cells until their row or column is otherwise decided."
+      "desc": "Locks some cells. A lock opens once the other picture cells in its row or column are inked."
     },
     "mend": {
       "name": "Mend",

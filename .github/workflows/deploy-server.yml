@@ -1,0 +1,119 @@
+name: Deploy account server
+
+# Deploys server/worker.js to Cloudflare Workers (free tier), creates its KV
+# storage on first run, writes the server address into data/online.json and
+# starts a new release so the game builds talk to it.
+#
+# One-time setup (repo Settings -> Secrets and variables -> Actions):
+#   CLOUDFLARE_API_TOKEN   token with "Workers Scripts: Edit" and
+#                          "Workers KV Storage: Edit" permissions
+#   CLOUDFLARE_ACCOUNT_ID  your Cloudflare account ID
+# Then run this workflow from the Actions tab.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["server/**"]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WORKER_NAME: inkbound-accounts
+      KV_TITLE: inkbound-accounts
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Test server
+        run: node server/test.mjs
+
+      - name: Check Cloudflare secrets
+        id: chk
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are not set, so the server was not deployed."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ensure KV namespace
+        if: steps.chk.outputs.skip != '1'
+        id: kv
+        run: |
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          ID=$(curl -fsS -H "$AUTH" "$API?per_page=100" | jq -r --arg t "$KV_TITLE" '.result[] | select(.title==$t) | .id' | head -1)
+          if [ -z "$ID" ]; then
+            ID=$(curl -fsS -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              --data "{\"title\":\"$KV_TITLE\"}" "$API" | jq -r '.result.id')
+            echo "Created KV namespace $ID"
+          fi
+          [ -n "$ID" ] && [ "$ID" != "null" ] || { echo "::error::Could not create the KV namespace. Check the API token permissions."; exit 1; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy worker
+        if: steps.chk.outputs.skip != '1'
+        id: deploy
+        working-directory: server
+        run: |
+          cat > wrangler.toml <<EOF
+          name = "$WORKER_NAME"
+          main = "worker.js"
+          compatibility_date = "2024-11-01"
+          workers_dev = true
+
+          [[kv_namespaces]]
+          binding = "ACCOUNTS"
+          id = "${{ steps.kv.outputs.id }}"
+          EOF
+          npx --yes wrangler@3 deploy 2>&1 | tee deploy.log
+          URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          if [ -z "$URL" ]; then
+            echo "::error::Deployed, but no workers.dev address was printed. Open Workers & Pages in the Cloudflare dashboard once to choose your workers.dev subdomain, then re-run."
+            exit 1
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Health check
+        if: steps.chk.outputs.skip != '1'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "${{ steps.deploy.outputs.url }}/v1/health"; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::Server did not answer its health check."; exit 1
+
+      - name: Point the game at the server and release
+        if: steps.chk.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          CUR=$(jq -r '.server_url' data/online.json)
+          if [ "$CUR" != "$URL" ]; then
+            jq --arg u "$URL" '.server_url = $u' data/online.json > tmp.json && mv tmp.json data/online.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/online.json
+            git commit -m "Connect builds to the account server ($URL)"
+            git push
+            gh workflow run release.yml --ref main
+            echo "Server connected; a new release is building."
+          else
+            echo "Server address unchanged."
+          fi
+          echo "### Account server live at $URL" >> "$GITHUB_STEP_SUMMARY"

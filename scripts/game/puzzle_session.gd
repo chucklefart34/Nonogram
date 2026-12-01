@@ -305,16 +305,71 @@ func _roll_inverted() -> void:
 			inverted_cols[x] = 1
 
 
-## Locks at most one cell per row and column, so a lock can always be opened
-## by resolving the rest of its row (which contains no other locked cell).
+## Locks at most one cell per row and column (also across repeated Bind
+## intents), so every lock can always be opened. A lock opens once the other
+## picture cells of its row or column are inked, or the rest of that line is
+## fully decided, so the player never has to cross out empty cells.
 func _setup_locks(fraction: float) -> void:
 	var count := maxi(1, int(round(float(mini(puzzle.width, puzzle.height)) * fraction)))
+	var used_rows := {}
+	var used_cols := {}
+	for i in board.locked.size():
+		if board.locked[i] == 1:
+			used_rows[i / puzzle.width] = true
+			used_cols[i % puzzle.width] = true
 	var rows := range(puzzle.height)
 	var cols := range(puzzle.width)
 	_shuffle(rows)
 	_shuffle(cols)
-	for k in mini(count, mini(rows.size(), cols.size())):
-		board.locked[puzzle.index(cols[k], rows[k])] = 1
+	var placed := 0
+	for y in rows:
+		if placed >= count:
+			break
+		if used_rows.has(y):
+			continue
+		for x in cols:
+			if used_cols.has(x):
+				continue
+			var i := puzzle.index(int(x), int(y))
+			if board.cells[i] != BoardState.UNKNOWN or special.has(i) or bonus.has(i):
+				continue
+			if puzzle.solution[i] == 1 and not _lock_openable(i):
+				continue
+			board.locked[i] = 1
+			used_rows[y] = true
+			used_cols[x] = true
+			placed += 1
+			break
+
+
+## A locked picture cell needs another picture cell in its row or column,
+## otherwise the "ink the rest of the line" rule could never open it.
+func _lock_openable(i: int) -> bool:
+	var x := i % puzzle.width
+	var y := i / puzzle.width
+	for xx in puzzle.width:
+		if xx != x and puzzle.solution[y * puzzle.width + xx] == 1:
+			return true
+	for yy in puzzle.height:
+		if yy != y and puzzle.solution[yy * puzzle.width + x] == 1:
+			return true
+	return false
+
+
+## True when every other picture cell of the line through `i` is inked.
+func _line_inked(i: int, is_row: bool) -> bool:
+	var x := i % puzzle.width
+	var y := i / puzzle.width
+	var others := 0
+	var n := puzzle.width if is_row else puzzle.height
+	for k in n:
+		var j := (y * puzzle.width + k) if is_row else (k * puzzle.width + x)
+		if j == i or puzzle.solution[j] == 0:
+			continue
+		others += 1
+		if board.cells[j] != BoardState.FILLED:
+			return false
+	return others > 0
 
 
 func _shuffle(arr: Array) -> void:
@@ -477,7 +532,7 @@ func _check_locks() -> void:
 				if j != i and board.cells[j] == BoardState.UNKNOWN:
 					col_ok = false
 					break
-		if row_ok or col_ok:
+		if row_ok or col_ok or _line_inked(i, true) or _line_inked(i, false):
 			board.locked[i] = 0
 			opened.append(i)
 	if not opened.is_empty():

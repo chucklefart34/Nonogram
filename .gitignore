@@ -41,3 +41,6 @@ desktop.ini
 *.tmp
 .vscode/
 .idea/
+server/wrangler.toml
+server/node_modules/
+server/deploy.log

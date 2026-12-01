@@ -58,7 +58,7 @@
       "min_stage": 1,
       "weight": 7,
       "coins": 4,
-      "desc": "Sealed cells open once the rest of their row or column is resolved.",
+      "desc": "Sealed cells open once the other picture cells in their row or column are inked.",
       "params": {
         "fraction": 0.34
       },

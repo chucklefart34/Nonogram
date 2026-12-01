@@ -38,7 +38,7 @@ func _set_tab(t: String) -> void:
 		Game.goto("stats")
 		return
 	_tab = t
-	rebuild()
+	rebuild(false)
 
 
 func _build_unlocks(content: VBoxContainer) -> void:

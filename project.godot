@@ -28,6 +28,7 @@ Saves="*res://scripts/autoload/saves.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
 Haptics="*res://scripts/autoload/haptics.gd"
 Game="*res://scripts/autoload/game.gd"
+Online="*res://scripts/autoload/online.gd"
 
 [display]
 
