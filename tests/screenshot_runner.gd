@@ -141,10 +141,10 @@ func _mode_shots() -> void:
 		if cid == "survivor":
 			var n := 0
 			for i in s.puzzle.cell_count():
-				if s.puzzle.solution[i] == 1 and n < 8:
+				if s.puzzle.solution[i] == 1 and n < 2:
 					s.act(i, "fill")
 					n += 1
-			await _wait(4.0)
+			await _wait(3.0)
 		await _shot("13_mode_%s" % cid)
 		if cid == "tinkerer":
 			Game.main.current.call("_open_workshop")
