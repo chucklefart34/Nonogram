@@ -167,7 +167,8 @@
         "coins": 10
       },
       "stats": {},
-      "start_relics": []
+      "start_relics": [],
+      "unlock": "class_sapper"
     },
     {
       "id": "tinkerer",
@@ -187,7 +188,8 @@
         "coins": 5
       },
       "stats": {},
-      "start_relics": []
+      "start_relics": [],
+      "unlock": "class_tinkerer"
     },
     {
       "id": "survivor",
@@ -207,7 +209,8 @@
         "coins": 10
       },
       "stats": {},
-      "start_relics": []
+      "start_relics": [],
+      "unlock": "class_survivor"
     }
   ]
 }

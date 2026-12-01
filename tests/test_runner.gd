@@ -49,6 +49,7 @@ func _ready() -> void:
 		"test_tinkerer_mode",
 		"test_survivor_mode",
 		"test_mode_classes_full_runs",
+		"test_mode_classes_cost_lumens",
 	]
 	for t in tests:
 		_current = t
@@ -1214,3 +1215,13 @@ func test_mode_classes_full_runs() -> void:
 			run.step += 1
 		print("  mode %-9s: %s, %d attacks, %d hearts left" % [cid, "won" if not dead else "lost at stage %d" % run.stage, attacks, run.hearts])
 		check(not dead, "%s: a strong bot finishes a run" % cid)
+
+
+func test_mode_classes_cost_lumens() -> void:
+	var p := MetaProfile.new()
+	for cid in ["sapper", "tinkerer", "survivor"]:
+		var uid := "class_" + cid
+		check(not p.class_available(cid), "%s starts locked" % cid)
+		check(int(DB.unlock(uid).get("cost", 0)) >= 100, "%s costs Lumens" % cid)
+		p.lumens = int(DB.unlock(uid)["cost"])
+		check(p.buy(uid) and p.class_available(cid) and p.lumens == 0, "%s unlocks with Lumens" % cid)

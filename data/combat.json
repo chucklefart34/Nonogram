@@ -7,12 +7,12 @@
   "par_per_cell": 0.3,
   "par_base": 3.0,
   "hp_attacks": {
-    "puzzle": 2.3,
-    "elite": 3.7,
-    "challenge": 3.7,
-    "boss": 5.7
+    "puzzle": 2.9,
+    "elite": 4.6,
+    "challenge": 4.6,
+    "boss": 7.1
   },
-  "hp_per_stage": 0.25,
+  "hp_per_stage": 0.35,
   "enemy_names": {
     "puzzle": [
       "Ink Blot",
@@ -120,27 +120,27 @@
   },
   "trait_count": {
     "puzzle": [
-      0,
-      0.35,
-      1,
-      1.5
+      0.25,
+      0.6,
+      1.2,
+      1.8
     ],
     "elite": [
       1,
-      1,
       1.5,
-      2
+      2,
+      2.5
     ],
     "challenge": [
       1,
       1.5,
       2,
-      2
+      2.5
     ],
     "boss": [
       0,
       1,
-      1,
+      1.5,
       2
     ]
   },

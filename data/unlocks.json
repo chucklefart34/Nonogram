@@ -34,6 +34,30 @@
       "icon": "dragonfly"
     },
     {
+      "id": "class_sapper",
+      "category": "Classes",
+      "name": "The Sapper",
+      "cost": 120,
+      "desc": "Unlock the Sapper: minesweeper meets picross.",
+      "icon": "target"
+    },
+    {
+      "id": "class_tinkerer",
+      "category": "Classes",
+      "name": "The Tinkerer",
+      "cost": 150,
+      "desc": "Unlock the Tinkerer: an incremental ink machine.",
+      "icon": "gear"
+    },
+    {
+      "id": "class_survivor",
+      "category": "Classes",
+      "name": "The Survivor",
+      "cost": 180,
+      "desc": "Unlock the Survivor: hold off swarms of ink mites.",
+      "icon": "moth"
+    },
+    {
       "id": "relics_arcane",
       "category": "Relics",
       "name": "Arcane Collection",
