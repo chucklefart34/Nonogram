@@ -389,6 +389,8 @@ func end_run(won: bool, abandoned: bool = false) -> void:
 		lines.append(["Bosses defeated x%d" % int(st["bosses_defeated"]), int(st["bosses_defeated"]) * 8])
 	if won:
 		lines.append(["Victory!", 30])
+	if int(st.get("star_lumens", 0)) > 0:
+		lines.append(["Star blessings", int(st["star_lumens"])])
 	var score_l := run.score / 2500
 	if score_l > 0:
 		lines.append(["Score bonus", score_l])

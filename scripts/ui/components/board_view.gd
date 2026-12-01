@@ -239,6 +239,8 @@ func _draw() -> void:
 			elif st == BoardState.ERROR:
 				draw_rect(r.grow(-1.0), Color(colors["error"], 0.16))
 				_draw_x(r, colors["error"], 0.2, maxf(1.5, _cs * 0.1))
+			if session.special.has(i):
+				_draw_special(r, str(session.special[i]))
 			if session.awaiting_next and p.solution[i] == 1 and st != BoardState.FILLED:
 				# After an attack: show the cells that were missed.
 				draw_rect(r.grow(-_cs * 0.12), Color(UIKit.GOLD, 0.9), false, maxf(1.5, _cs * 0.08))
@@ -727,3 +729,22 @@ func _kb_apply(act: String, continuing: bool) -> void:
 	_apply(cursor)
 	session.end_stroke()
 	queue_redraw()
+
+
+## Special cell marker: Gold Leaf (top-right) or Vermilion Seal (bottom-left).
+func _draw_special(r: Rect2, kind: String) -> void:
+	var m := _cs * 0.3
+	var lw := maxf(1.0, _cs * 0.04)
+	if kind == "gold":
+		var c := r.position + Vector2(r.size.x - m * 0.62, m * 0.62)
+		var d := m * 0.42
+		var pts := PackedVector2Array([c + Vector2(0, -d), c + Vector2(d, 0), c + Vector2(0, d), c + Vector2(-d, 0)])
+		draw_colored_polygon(pts, Color("#e3a92b"))
+		pts.append(pts[0])
+		draw_polyline(pts, Color(UIKit.INK, 0.8), lw, true)
+		draw_line(c + Vector2(-d * 0.35, -d * 0.1), c + Vector2(d * 0.1, -d * 0.45), Color(1, 1, 1, 0.8), lw, true)
+	else:
+		var rr := Rect2(r.position + Vector2(m * 0.18, r.size.y - m * 1.05), Vector2(m * 0.85, m * 0.85))
+		draw_rect(rr, Color(UIKit.RED, 0.92))
+		draw_rect(rr.grow(-m * 0.12), Color(UIKit.CREAM, 0.9), false, lw)
+		draw_rect(rr, Color(UIKit.INK, 0.6), false, maxf(1.0, lw * 0.7))

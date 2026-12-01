@@ -76,6 +76,21 @@ var bonus := {}            # cell index -> color hex, cells placed by upgrades
 var fill_streak := 0       # correct fills in a row this attack (before submit)
 var streak_triggers := 0   # streak upgrades fired this attack
 var streak_forgives := 0   # wrong fills forgiven for the streak this attack
+# Pictures, intents and special cells (attack mode).
+var extras_enabled := true # tests turn this off for exact-number checks
+var coins_gained := 0      # coins from Gold Leaf and blessings this encounter
+var glyph_id := ""         # hidden picture of the current puzzle ("" = random)
+var last_glyph := ""
+var special := {}          # cell index -> "gold" | "seal"
+var intent := ""           # enemy intent for the current attack
+var fight_mult := 0.0      # Moon blessings: +damage for the rest of the fight
+var next_damage := 0.0     # pending blessing effects for the next attack
+var next_shield := 0
+var next_cells := 0
+var next_floor := 0.0
+var attack_shield := 0     # active this attack
+var attack_floor := 0.0
+var attack_damage_bonus := 0.0
 
 
 func start(p_run: RunState, p_node: Dictionary) -> void:
@@ -97,6 +112,7 @@ func start(p_run: RunState, p_node: Dictionary) -> void:
 	_load_part(0)
 	if attack_mode:
 		_setup_enemy()
+		_begin_attack()
 
 
 func node_type() -> String:
@@ -121,13 +137,14 @@ func par_time() -> float:
 func attack_par() -> float:
 	var base := float(puzzle.filled_count()) * DB.combat_num("par_per_filled_cell", 1.0) \
 		+ float(puzzle.cell_count()) * DB.combat_num("par_per_cell", 0.35) + DB.combat_num("par_base", 4.0)
-	return base * (1.0 + Effects.stat(run, "par_mult"))
+	var rush := 0.7 if intent == "rush" else 1.0
+	return base * (1.0 + Effects.stat(run, "par_mult")) * rush
 
 
 ## Damage multiplier from speed: par / seconds taken, clamped.
 func speed_multiplier(seconds: float = -1.0) -> float:
 	var t := maxf(attack_elapsed if seconds < 0.0 else seconds, 1.0)
-	var lo := maxf(DB.combat_num("speed_min", 0.5), Effects.stat(run, "speed_floor"))
+	var lo := maxf(maxf(DB.combat_num("speed_min", 0.5), Effects.stat(run, "speed_floor")), attack_floor)
 	var hi := maxf(lo, DB.combat_num("speed_max", 3.0) + Effects.stat(run, "speed_cap_bonus"))
 	if attack_mode and has_trait("slippery"):
 		hi = maxf(lo, minf(hi, float(trait_def("slippery").get("speed_cap", 1.5))))
@@ -140,7 +157,7 @@ func is_perfect() -> bool:
 
 
 func free_mistakes_left() -> int:
-	return maxi(0, tolerance - part_unforgiven)
+	return maxi(0, tolerance + attack_shield - part_unforgiven)
 
 
 # --- Setup ------------------------------------------------------------------
@@ -150,7 +167,7 @@ func _load_part(p: int) -> void:
 	var w := int(node.get("w", 5))
 	var h := int(node.get("h", 5))
 	var seed_value := int(node.get("seed", 1)) + p * 7919
-	puzzle = PuzzleGenerator.generate(w, h, seed_value, float(node.get("smoothing", 0.5)))
+	puzzle = _make_puzzle(w, h, seed_value)
 	board = BoardState.new(puzzle)
 	total_cells += puzzle.cell_count()
 	part_unforgiven = 0
@@ -185,6 +202,28 @@ func _load_part(p: int) -> void:
 		streak_triggers = 0
 		streak_forgives = 0
 		_apply_start_upgrades()
+
+
+## Attack puzzles are hidden pictures when the size has any; else random.
+func _make_puzzle(w: int, h: int, seed_value: int) -> NonogramPuzzle:
+	glyph_id = ""
+	var pool: Array = DB.glyphs.get(str(w), []) if attack_mode and w == h else []
+	if pool.is_empty():
+		return PuzzleGenerator.generate(w, h, seed_value, float(node.get("smoothing", 0.5)))
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_value
+	var g: Dictionary = pool[r.randi_range(0, pool.size() - 1)]
+	for k in 6:
+		if str(g.get("id", "")) != last_glyph:
+			break
+		g = pool[r.randi_range(0, pool.size() - 1)]
+	var sol := PackedInt32Array()
+	for row in g.get("rows", []):
+		for ch in str(row):
+			sol.append(1 if ch == "#" else 0)
+	glyph_id = str(g.get("id", ""))
+	last_glyph = glyph_id
+	return NonogramPuzzle.from_solution(w, h, sol)
 
 
 func _reset_masks() -> void:
@@ -763,6 +802,122 @@ func trait_text(id: String) -> String:
 	return txt
 
 
+## Armor this attack, including a Harden intent.
+func attack_armor() -> int:
+	var a := enemy_armor()
+	if intent == "harden":
+		a += int(DB.combat_num("harden_armor", 3)) + int(DB.combat_num("harden_per_stage", 1)) * run.stage
+	return a
+
+
+func intent_def() -> Dictionary:
+	return DB.combat.get("intents", {}).get(intent, {})
+
+
+func intent_text() -> String:
+	var t := str(intent_def().get("desc", ""))
+	var h := int(DB.combat_num("harden_armor", 3)) + int(DB.combat_num("harden_per_stage", 1)) * run.stage
+	return t.replace("{harden}", str(h))
+
+
+## Start-of-attack setup: blessing carry-overs, the enemy's intent and special cells.
+func _begin_attack() -> void:
+	attack_shield = next_shield
+	attack_floor = next_floor
+	attack_damage_bonus = next_damage
+	next_shield = 0
+	next_floor = 0.0
+	next_damage = 0.0
+	intent = ""
+	special = {}
+	if not extras_enabled:
+		return
+	_roll_intent()
+	match intent:
+		"fog":
+			_setup_fog(_hidden_count() + 1)
+		"bind":
+			_setup_locks(0.2)
+	_roll_special()
+	if next_cells > 0:
+		var cells := _free_solution_cells()
+		_shuffle(cells)
+		_place(cells.slice(0, next_cells), "#2f5d8a", "Ink Drop")
+		next_cells = 0
+
+
+func _roll_intent() -> void:
+	var weights: Dictionary = DB.combat.get("intent_weights", {}).get(node_type(), DB.combat.get("intent_weights", {}).get("puzzle", {}))
+	var r := RandomNumberGenerator.new()
+	r.seed = int(node.get("seed", 1)) * 13 + attack_no * 101 + 5
+	var total := 0.0
+	var keys: Array = weights.keys()
+	keys.sort()
+	for k in keys:
+		total += float(weights[k])
+	var roll := r.randf() * total
+	for k in keys:
+		roll -= float(weights[k])
+		if roll <= 0.0:
+			intent = str(k)
+			return
+	intent = "watch"
+
+
+func _roll_special() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(node.get("seed", 1)) * 7 + attack_no * 31 + 11
+	var free := []
+	for i in board.cells.size():
+		if not bonus.has(i) and board.cells[i] == BoardState.UNKNOWN:
+			free.append(i)
+	for kind in ["gold", "seal"]:
+		var n := int(DB.combat.get("special_cells", {}).get(kind, {}).get("count", 1))
+		for k in n:
+			if free.is_empty():
+				return
+			var idx: int = free[r.randi_range(0, free.size() - 1)]
+			free.erase(idx)
+			special[idx] = kind
+
+
+func _apply_blessing(b: Dictionary) -> void:
+	var v: float = float(b.get("value", 1))
+	match str(b.get("effect", "")):
+		"heal":
+			run.hearts = mini(run.max_hearts(), run.hearts + int(v))
+		"heal_hint":
+			run.hearts = mini(run.max_hearts(), run.hearts + int(v))
+			run.hints += 1
+		"coins":
+			run.coins += int(v)
+			coins_gained += int(v)
+		"hint":
+			run.hints += int(v)
+		"next_damage":
+			next_damage += v
+		"next_shield":
+			next_shield += int(v)
+		"next_cells":
+			next_cells += int(v)
+		"next_floor":
+			next_floor = maxf(next_floor, v)
+		"stun":
+			enemy["patience"] = int(enemy.get("patience", 3)) + int(v)
+		"calm":
+			enemy["calm"] = true
+		"fight_damage":
+			fight_mult += v
+		"strip_trait":
+			var tr: Array = enemy.get("traits", [])
+			if not tr.is_empty():
+				tr.remove_at(rng.randi_range(0, tr.size() - 1))
+				enemy["traits"] = tr
+		"lumens":
+			run.stats["star_lumens"] = int(run.stats.get("star_lumens", 0)) + int(v)
+	resources_changed.emit()
+
+
 func enemy_alive() -> bool:
 	return int(enemy.get("hp", 0)) > 0
 
@@ -820,12 +975,35 @@ func submit() -> Dictionary:
 	if perfect:
 		dmg_mult *= 1.0 + Effects.stat(run, "perfect_damage_mult")
 	dmg_mult *= 1.0 + Effects.stat(run, "fight_momentum") * float(attack_no)
+	dmg_mult *= (1.0 + fight_mult) * (1.0 + attack_damage_bonus)
+	if intent == "brace" and not perfect:
+		dmg_mult *= 0.5
+	# Special cells: Vermilion Seals crit, Gold Leaf pays coins.
+	var crit := 1.0
+	var gold_coins := 0
+	for k in special:
+		var si := int(k)
+		if board.cells[si] == BoardState.FILLED and puzzle.solution[si] == 1:
+			if special[k] == "seal":
+				crit += float(DB.combat.get("special_cells", {}).get("seal", {}).get("crit", 0.5))
+			elif special[k] == "gold":
+				var gd: Dictionary = DB.combat.get("special_cells", {}).get("gold", {})
+				gold_coins += int(gd.get("coins", 3)) + int(gd.get("coins_per_stage", 1)) * run.stage
+	dmg_mult *= crit
+	if gold_coins > 0:
+		run.coins += gold_coins
+		coins_gained += gold_coins
 	var warded := has_trait("warded") and attack_no == 0
 	if warded:
 		dmg_mult *= float(trait_def("warded").get("first_hit", 0.5))
 	var raw := int(round(base_f * speed * dmg_mult))
-	var armor := enemy_armor()
+	var armor := attack_armor()
 	var damage := maxi(0, raw - armor)
+	var blessing: Dictionary = DB.blessings.get(glyph_id, {}) if perfect and extras_enabled and not glyph_id.is_empty() else {}
+	var burn := 0
+	if str(blessing.get("effect", "")) == "burn":
+		burn = int(round(float(damage) * float(blessing.get("value", 0.25))))
+		damage += burn
 	var hp_before := int(enemy.get("hp", 0))
 	enemy["hp"] = maxi(0, hp_before - damage)
 	mistakes += wrong
@@ -845,6 +1023,8 @@ func submit() -> Dictionary:
 		"hearts_lost": 0, "shielded": 0, "player_dead": false,
 		"raw": raw, "armor": mini(armor, raw), "warded": warded, "regen": 0, "lash": 0,
 		"mistake_weight": 1,
+		"glyph": glyph_id, "blessing": blessing, "burn": burn, "crit": crit, "gold": gold_coins,
+		"intent": intent, "mend": 0,
 	}
 	paused = true
 	awaiting_next = true
@@ -859,7 +1039,7 @@ func submit() -> Dictionary:
 		counted *= 2
 		res["mistake_weight"] = 2
 	part_unforgiven += counted
-	var over := maxi(0, counted - tolerance)
+	var over := maxi(0, counted - (tolerance + attack_shield))
 	res["shielded"] = counted - over
 	if over > 0:
 		var lost := over * heart_cost
@@ -877,15 +1057,25 @@ func submit() -> Dictionary:
 			res["player_dead"] = true
 	if wrong > 0:
 		Effects.fire(run, "mistake", {"session": self})
+	if not blessing.is_empty():
+		_apply_blessing(blessing)
 	# A surviving enemy may regenerate, and lashes out once its patience is spent.
 	if not res["killed"] and not res["player_dead"]:
+		if intent == "mend":
+			var mh := mini(int(ceil(float(enemy["max_hp"]) * 0.15)), int(enemy["max_hp"]) - int(enemy["hp"]))
+			enemy["hp"] = int(enemy["hp"]) + mh
+			res["mend"] = mh
+			res["hp_after"] = int(enemy["hp"])
 		if has_trait("regenerating"):
 			var heal := int(ceil(float(enemy["max_hp"]) * float(trait_def("regenerating").get("regen", 0.12))))
 			heal = mini(heal, int(enemy["max_hp"]) - int(enemy["hp"]))
 			enemy["hp"] = int(enemy["hp"]) + heal
 			res["regen"] = heal
 			res["hp_after"] = int(enemy["hp"])
-		if attack_no + 1 >= int(enemy.get("patience", 3)):
+		if attack_no + 1 >= int(enemy.get("patience", 3)) and bool(enemy.get("calm", false)):
+			enemy["calm"] = false
+			res["calmed"] = true
+		elif attack_no + 1 >= int(enemy.get("patience", 3)):
 			var lash := int(enemy.get("lash", 1))
 			if Effects.stat(run, "lash_ward") > 0.0 and not bool(enemy.get("lash_warded", false)):
 				enemy["lash_warded"] = true
@@ -934,6 +1124,7 @@ func next_attack() -> void:
 	attack_elapsed = 0.0
 	paused = true
 	_load_part(attack_no)
+	_begin_attack()
 	clues_changed.emit()
 	cells_changed.emit([])
 	resources_changed.emit()
@@ -1180,6 +1371,10 @@ func to_save() -> Dictionary:
 		"awaiting_next": awaiting_next, "last_attack": last_attack,
 		"bonus": bonus, "fill_streak": fill_streak, "streak_triggers": streak_triggers,
 		"streak_forgives": streak_forgives,
+		"extras_enabled": extras_enabled, "glyph_id": glyph_id, "last_glyph": last_glyph, "special": special,
+		"intent": intent, "fight_mult": fight_mult, "next_damage": next_damage, "next_shield": next_shield,
+		"next_cells": next_cells, "next_floor": next_floor, "attack_shield": attack_shield,
+		"attack_floor": attack_floor, "attack_damage_bonus": attack_damage_bonus,
 	}
 
 
@@ -1235,6 +1430,22 @@ func resume(p_run: RunState, p_node: Dictionary, s: Dictionary) -> void:
 	fill_streak = int(s.get("fill_streak", 0))
 	streak_triggers = int(s.get("streak_triggers", 0))
 	streak_forgives = int(s.get("streak_forgives", 0))
+	extras_enabled = bool(s.get("extras_enabled", true))
+	glyph_id = str(s.get("glyph_id", ""))
+	last_glyph = str(s.get("last_glyph", ""))
+	special = {}
+	var sp: Dictionary = s.get("special", {})
+	for k in sp:
+		special[int(k)] = str(sp[k])
+	intent = str(s.get("intent", ""))
+	fight_mult = float(s.get("fight_mult", 0.0))
+	next_damage = float(s.get("next_damage", 0.0))
+	next_shield = int(s.get("next_shield", 0))
+	next_cells = int(s.get("next_cells", 0))
+	next_floor = float(s.get("next_floor", 0.0))
+	attack_shield = int(s.get("attack_shield", 0))
+	attack_floor = float(s.get("attack_floor", 0.0))
+	attack_damage_bonus = float(s.get("attack_damage_bonus", 0.0))
 	if attack_mode and enemy.is_empty():
 		_setup_enemy()
 	rng.seed = int(node.get("seed", 1)) + 7

@@ -532,6 +532,15 @@ func _maybe_intro() -> void:
 	if session == null or _intro_shown:
 		return
 	_intro_shown = true
+	if bool(Game.settings.get("seen_tutorial", false)) and not bool(Game.settings.get("seen_loop_tip", false)):
+		Game.settings["seen_loop_tip"] = true
+		Game.settings["seen_patience_tip"] = true
+		Game.save_settings()
+		var lt := Overlay.create("New: Pictures, Intents & Special Cells", true, 720, false)
+		lt.body.add_child(UIKit.label("Every puzzle hides a picture: a heart, a coin, a sword... Solve it perfectly to claim its blessing.\n\nEnemies now show an Intent for each attack, like Harden, Fog or Rush. Plan around it.\n\nWatch for special cells: a gold diamond (Gold Leaf) pays coins and a red stamp (Vermilion Seal) adds +50% damage, but only if that cell really belongs in the picture.",
+			UIKit.FS_BODY, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+		lt.body.add_child(UIKit.button("Let's draw", lt.close, "PrimaryButton"))
+		Game.main.push_overlay(lt)
 	if bool(Game.settings.get("seen_tutorial", false)) and not bool(Game.settings.get("seen_patience_tip", false)):
 		Game.settings["seen_patience_tip"] = true
 		Game.save_settings()
@@ -543,11 +552,12 @@ func _maybe_intro() -> void:
 	if not bool(Game.settings.get("seen_tutorial", false)):
 		Game.settings["seen_tutorial"] = true
 		Game.settings["seen_patience_tip"] = true
+		Game.settings["seen_loop_tip"] = true
 		Game.save_settings()
 		var ov := Overlay.create("Quick Start", true, 700, false)
 		var how := "Tap a cell to fill it, tap again to clear it. Long-press (or switch to Mark) to place an X.\nDrag to paint a whole line." if Game.is_touch() \
 			else "Left-click fills a cell, right-click places an X. Drag to paint a line.\nKeyboard: arrows + Space / X."
-		ov.body.add_child(UIKit.label("Numbers show the runs of filled cells in each row and column, in order.\n\n" + how + "\n\nEach attack starts with a 3 second countdown. Fill what you think is right, then press Submit: correct cells deal damage, wrong cells take damage away, and speed multiplies it.\n\nWrong cells are also mistakes: your shield absorbs a few per attack, then each one costs a heart.\n\nEnemies are patient for a few attacks. Once their patience runs out, every attack that doesn't finish them makes them lash out for a heart, so hit hard and fast. Tap an enemy's trait tags to see what they do.", UIKit.FS_BODY, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+		ov.body.add_child(UIKit.label("Numbers show the runs of filled cells in each row and column, in order.\n\n" + how + "\n\nEach attack starts with a 3 second countdown. Fill what you think is right, then press Submit: correct cells deal damage, wrong cells take damage away, and speed multiplies it.\n\nWrong cells are also mistakes: your shield absorbs a few per attack, then each one costs a heart.\n\nEnemies are patient for a few attacks. Once their patience runs out, every attack that doesn't finish them makes them lash out for a heart, so hit hard and fast. Tap an enemy's trait tags to see what they do.\n\nEvery puzzle hides a picture: solve it perfectly to claim its blessing. Watch the enemy's Intent, and grab Gold Leaf (coins) and Vermilion Seal (crit) cells when they belong in the picture.", UIKit.FS_BODY, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 		ov.body.add_child(UIKit.button("Let's go", ov.close, "PrimaryButton"))
 		Game.main.push_overlay(ov)
 	if session.is_boss() and not session.resumed and session.elapsed <= 0.01 and session.part == 0:
@@ -611,6 +621,16 @@ func _enemy_panel() -> Control:
 	v.add_child(row3)
 	for t in session.enemy.get("traits", []):
 		trait_row.add_child(_trait_tag(str(t)))
+	if not session.intent.is_empty():
+		var idef := session.intent_def()
+		var irow := UIKit.hbox(8)
+		var icol := Color(str(idef.get("color", "#6f6553")))
+		irow.add_child(RelicIcon.for_icon(str(idef.get("icon", "eye")), icol, 34))
+		var il := UIKit.label("Intent · %s: %s" % [idef.get("name", session.intent), session.intent_text()], UIKit.FS_SMALL, icol.darkened(0.3), HORIZONTAL_ALIGNMENT_LEFT, true)
+		il.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		UIKit.expand(il)
+		irow.add_child(il)
+		v.add_child(irow)
 	return p
 
 
@@ -775,7 +795,18 @@ func _show_result(res: Dictionary, animate: bool) -> void:
 		v.add_child(UIKit.label("  ·  ".join(bits), UIKit.FS_SMALL, UIKit.PURPLE.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER, true))
 	v.add_child(UIKit.label("%s  (par %s)" % [UIKit.format_time(float(res["time"])), UIKit.format_time(float(res["par"]))],
 		UIKit.FS_SMALL, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	var bits2 := []
+	if float(res.get("crit", 1.0)) > 1.0:
+		bits2.append("Seal crit x%.1f" % float(res["crit"]))
+	if int(res.get("gold", 0)) > 0:
+		bits2.append("Gold leaf +%d coins" % int(res["gold"]))
+	if int(res.get("burn", 0)) > 0:
+		bits2.append("Flame +%d" % int(res["burn"]))
+	if not bits2.is_empty():
+		v.add_child(UIKit.label("  ·  ".join(bits2), UIKit.FS_SMALL + 2, UIKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
 	var defense := []
+	if str(res.get("intent", "")) == "brace" and not bool(res.get("perfect", false)):
+		defense.append("Braced: half damage")
 	if bool(res.get("warded", false)):
 		defense.append("Warded: half damage")
 	if int(res.get("armor", 0)) > 0:
@@ -813,6 +844,10 @@ func _show_result(res: Dictionary, animate: bool) -> void:
 		note = "%s has %d HP left" % [str(session.enemy.get("name", "Enemy")), int(res["hp_after"])]
 		if int(res.get("regen", 0)) > 0:
 			note += " (regenerated %d)" % int(res["regen"])
+		if int(res.get("mend", 0)) > 0:
+			note += " (mended %d)" % int(res["mend"])
+		if bool(res.get("calmed", false)):
+			note += "\nThe Teacup calms it: no lash-out this time."
 		if int(res.get("lash", 0)) > 0:
 			note += "\nIt lashes out!  -%d heart%s" % [int(res["lash"]), "" if int(res["lash"]) == 1 else "s"]
 			note_col = UIKit.RED
@@ -824,6 +859,22 @@ func _show_result(res: Dictionary, animate: bool) -> void:
 	if not mistakes_txt.is_empty():
 		v.add_child(UIKit.label(mistakes_txt, UIKit.FS_SMALL + 2, UIKit.RED if lost > 0 else UIKit.BLUE, HORIZONTAL_ALIGNMENT_CENTER, true))
 	v.add_child(UIKit.label(note, UIKit.FS_BODY, note_col, HORIZONTAL_ALIGNMENT_CENTER, true))
+	# The hidden picture and its blessing.
+	var gid := str(res.get("glyph", ""))
+	if not gid.is_empty():
+		var bd: Dictionary = DB.blessings.get(gid, {})
+		var prow := UIKit.hbox(10)
+		var got := not (res.get("blessing", {}) as Dictionary).is_empty()
+		var pic := RelicIcon.for_icon(str(bd.get("icon", "star")), UIKit.GOLD if got else UIKit.TEXT_DIM, 48)
+		pic.dim = not got
+		prow.add_child(pic)
+		var txt := ("The picture was a %s!  %s" % [bd.get("name", gid), bd.get("text", "")]) if got \
+			else ("The picture was a %s. Solve one perfectly to claim its blessing: %s" % [bd.get("name", gid), str(bd.get("text", "")).to_lower()])
+		var pl := UIKit.label(txt, UIKit.FS_SMALL + 2, UIKit.GREEN.darkened(0.1) if got else UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
+		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		UIKit.expand(pl)
+		prow.add_child(pl)
+		v.add_child(prow)
 	result_box.add_child(p)
 	var b := UIKit.button(btn_text + ("   (Enter)" if not Game.is_touch() else ""), _continue, btn_var, 96.0 if not wide else 80.0)
 	b.focus_mode = Control.FOCUS_NONE

@@ -40,6 +40,10 @@ func _ready() -> void:
 		"test_balance_simulation",
 		"test_class_upgrades",
 		"test_icons_valid",
+		"test_glyph_puzzles",
+		"test_blessings",
+		"test_intents",
+		"test_special_cells",
 	]
 	for t in tests:
 		_current = t
@@ -163,7 +167,7 @@ func _node(w: int, h: int, mods: Array = [], type: String = "puzzle") -> Diction
 
 func test_session_solve_and_mistakes() -> void:
 	var run := _new_run()
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.attack_mode = false
 	s.start(run, _node(7, 7))
 	var done := [false]
@@ -188,7 +192,7 @@ func test_session_solve_and_mistakes() -> void:
 func test_fog_keeps_puzzle_solvable() -> void:
 	for k in 5:
 		var run := _new_run()
-		var s := PuzzleSession.new()
+		var s := _quiet_session()
 		var n := _node(10, 10, ["fog"])
 		n["seed"] = 555 + k
 		s.start(run, n)
@@ -200,7 +204,7 @@ func test_fog_keeps_puzzle_solvable() -> void:
 
 func test_locks_unlock() -> void:
 	var run := _new_run()
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.attack_mode = false
 	s.start(run, _node(8, 8, ["locked"]))
 	var locked := []
@@ -224,7 +228,7 @@ func test_locks_unlock() -> void:
 func test_hint_progress() -> void:
 	var run := _new_run()
 	run.hints = 999
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.attack_mode = false
 	s.start(run, _node(10, 10))
 	var guard := 0
@@ -241,7 +245,7 @@ func test_save_roundtrip() -> void:
 	RunGenerator.begin_stage(run)
 	run.relics.append("golden_pencil")
 	run.coins = 77
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	run.current_node = run.map[0][0]
 	s.start(run, run.current_node)
 	for i in 5:
@@ -254,7 +258,7 @@ func test_save_roundtrip() -> void:
 	check(back.coins == 77 and back.relics.has("golden_pencil"), "run fields restored")
 	check(back.map.size() == run.map.size(), "map restored")
 	check(back.rng().state == run.rng().state, "rng state restored exactly")
-	var s2 := PuzzleSession.new()
+	var s2 := _quiet_session()
 	s2.resume(back, back.current_node, back.puzzle_save)
 	check(s2.puzzle.solution == s.puzzle.solution, "puzzle restored")
 	check(s2.board.cells == s.board.cells, "board restored")
@@ -322,7 +326,7 @@ func _bot_fight(s: PuzzleSession, time_factor: float) -> int:
 func test_attack_damage_and_mistakes() -> void:
 	var run := _new_run()
 	run.hearts = 5
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(7, 7))
 	check(s.attack_mode and s.enemy_alive(), "fight starts with a live enemy")
 	var wrong := []
@@ -358,7 +362,7 @@ func test_attack_damage_and_mistakes() -> void:
 
 func test_attack_speed_multiplier() -> void:
 	var run := _new_run()
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(10, 10))
 	var par := s.attack_par()
 	check(is_equal_approx(s.speed_multiplier(par), 1.0), "x1 at par")
@@ -389,7 +393,7 @@ func test_attack_defeats_enemy() -> void:
 
 func test_attack_resume() -> void:
 	var run := _new_run()
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(8, 8, [], "elite"))
 	for i in 10:
 		if s.puzzle.solution[i] == 1:
@@ -397,7 +401,7 @@ func test_attack_resume() -> void:
 	s.attack_elapsed = 12.0
 	s.submit()
 	var save: Variant = JSON.parse_string(JSON.stringify(s.to_save()))
-	var s2 := PuzzleSession.new()
+	var s2 := _quiet_session()
 	s2.resume(run, s.node, DB.normalize(save))
 	check(s2.attack_mode and s2.awaiting_next, "attack state restored")
 	check(int(s2.enemy["hp"]) == int(s.enemy["hp"]) and str(s2.enemy["name"]) == str(s.enemy["name"]), "enemy restored")
@@ -447,7 +451,7 @@ func _solution_cells(s: PuzzleSession) -> Array:
 
 func test_streak_free_cells() -> void:
 	var run := _run_with("hardest", ["ink_momentum"])
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(6, 6))
 	var placed := []
 	s.bonus_placed.connect(func(idx: Array, color: String, _l: String) -> void:
@@ -475,7 +479,7 @@ func test_streak_free_cells() -> void:
 
 func test_streak_chain_and_forgive() -> void:
 	var run := _run_with("hardest", ["hot_streak", "chain_ink", "sure_footing"])
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(6, 6))
 	var cells := _solution_cells(s)
 	var wrong := -1
@@ -497,7 +501,7 @@ func test_streak_chain_and_forgive() -> void:
 
 func test_start_upgrades() -> void:
 	var run := _run_with("hardest", ["line_reader", "overlap_sense", "empty_eye", "cornerstone", "head_start", "big_brush"])
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(6, 6))
 	check(not s.bonus.is_empty(), "start upgrades placed cells")
 	for k in s.bonus:
@@ -540,7 +544,7 @@ func test_damage_upgrades() -> void:
 ## Damage of one perfect attack at par time with the given upgrades.
 func _bot_damage(ups: Array) -> int:
 	var run := _run_with("hardest", ups)
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(6, 6))
 	for i in s.puzzle.cell_count():
 		if s.puzzle.solution[i] == 1:
@@ -551,23 +555,23 @@ func _bot_damage(ups: Array) -> int:
 
 func test_speed_upgrades() -> void:
 	var run := _run_with("hard", ["steady_pace", "adrenaline", "patience"])
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(5, 5))
 	check(s.speed_multiplier(9999.0) >= 1.0, "Steady Pace floors speed at x1")
 	check(is_equal_approx(s.speed_multiplier(0.01), DB.combat_num("speed_max", 2.5) + 1.0), "Adrenaline raises the cap by 1")
 	var run2 := _run_with("hard")
-	var s2 := PuzzleSession.new()
+	var s2 := _quiet_session()
 	s2.start(run2, _node(5, 5))
 	check(s.attack_par() > s2.attack_par(), "Patience lengthens par")
 
 
 func test_bonus_save_roundtrip() -> void:
 	var run := _run_with("hard", ["head_start"])
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(5, 5))
 	check(not s.bonus.is_empty(), "head start placed a cell")
 	var save: Variant = JSON.parse_string(JSON.stringify(s.to_save()))
-	var s2 := PuzzleSession.new()
+	var s2 := _quiet_session()
 	s2.resume(run, s.node, DB.normalize(save))
 	check(s2.bonus.size() == s.bonus.size(), "upgrade cells restored")
 	for k in s.bonus:
@@ -613,7 +617,7 @@ func test_full_run_each_difficulty() -> void:
 func _fight_with_traits(traits: Array, ups: Array = [], type: String = "puzzle") -> PuzzleSession:
 	var run := _run_with("hard", ups)
 	run.hearts = 99
-	var s := PuzzleSession.new()
+	var s := _quiet_session()
 	s.start(run, _node(5, 5, [], type))
 	s.enemy["traits"] = traits
 	return s
@@ -687,7 +691,7 @@ func test_traits() -> void:
 	var base_p := int(DB.combat_for("patience", "elite", 4))
 	var found := false
 	for seed in 400:
-		var s := PuzzleSession.new()
+		var s := _quiet_session()
 		var n := _node(5, 5, [], "elite")
 		n["seed"] = seed
 		s.start(run, n)
@@ -697,8 +701,8 @@ func test_traits() -> void:
 			break
 	check(found, "some elite rolls hasty")
 	# Trait rolls are deterministic per node.
-	var a := PuzzleSession.new()
-	var b := PuzzleSession.new()
+	var a := _quiet_session()
+	var b := _quiet_session()
 	var nn := _node(5, 5, [], "elite")
 	a.start(run, nn)
 	b.start(run, nn)
@@ -816,3 +820,182 @@ func test_icons_valid() -> void:
 		check(Pictogram.KEYS.has(str(DB.combat["enemy_traits"][tid].get("icon", ""))), "trait %s has an icon" % tid)
 	for n in DB.combat.get("enemy_icons", {}):
 		check(Pictogram.KEYS.has(str(DB.combat["enemy_icons"][n])), "enemy %s icon" % n)
+
+
+# --- Pictures, intents, special cells --------------------------------------------
+
+## A session without intents, special cells or blessings, for exact-number tests.
+func _quiet_session() -> PuzzleSession:
+	var s := PuzzleSession.new()
+	s.extras_enabled = false
+	return s
+
+
+func test_glyph_puzzles() -> void:
+	for size in DB.glyphs:
+		var n := int(size)
+		check(DB.glyphs[size].size() >= 10, "%sx%s has plenty of pictures" % [size, size])
+		for g in DB.glyphs[size]:
+			var sol := PackedInt32Array()
+			for row in g["rows"]:
+				for ch in str(row):
+					sol.append(1 if ch == "#" else 0)
+			var p := NonogramPuzzle.from_solution(n, n, sol)
+			var r := NonogramSolver.solve(n, n, p.row_clues, p.col_clues)
+			check(int(r["status"]) == NonogramSolver.Status.SOLVED, "picture %s (%sx%s) is uniquely line-solvable" % [g["id"], size, size])
+			check(DB.blessings.has(str(g["id"])), "picture %s has a blessing" % g["id"])
+	var run := _run_with("hard")
+	var s := PuzzleSession.new()
+	s.start(run, _node(5, 5))
+	check(not s.glyph_id.is_empty(), "5x5 fights use pictures")
+	var seen := {}
+	for k in 8:
+		seen[s.glyph_id] = true
+		s.enemy["hp"] = 99999
+		s.paused = false
+		s.attack_elapsed = 999.0
+		s.submit()
+		var prev := s.glyph_id
+		s.run.hearts = 99
+		s.conclude_attack()
+		check(s.glyph_id != prev, "no picture twice in a row")
+	check(seen.size() >= 4, "pictures vary across attacks (%d)" % seen.size())
+
+
+func test_blessings() -> void:
+	var run := _run_with("hard")
+	run.hearts = 2
+	var s := _quiet_session()
+	s.start(run, _node(5, 5))
+	s.extras_enabled = true
+	# Force the Heart picture.
+	s.glyph_id = "heart"
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1:
+			s.act(i, "fill")
+	s.attack_elapsed = s.attack_par()
+	var res := s.submit()
+	check(not (res["blessing"] as Dictionary).is_empty(), "perfect attack claims the blessing")
+	check(run.hearts == 3, "Heart blessing heals")
+	# Sword: next attack +40% damage.
+	var s2 := _fight_quiet_bless("sword")
+	check(is_equal_approx(s2.next_damage, 0.4), "Sword queues bonus damage")
+	s2.enemy["hp"] = 99999
+	s2.conclude_attack()
+	check(is_equal_approx(s2.attack_damage_bonus, 0.4), "and applies it on the next attack")
+	var s3 := _fight_quiet_bless("bolt")
+	check(int(s3.enemy["patience"]) == int(DB.combat_for("patience", "puzzle", 3)) + 1, "Bolt stuns (+1 patience)")
+	# Imperfect attack: no blessing.
+	var run4 := _run_with("hard")
+	var s4 := _quiet_session()
+	s4.start(run4, _node(5, 5))
+	s4.extras_enabled = true
+	s4.glyph_id = "coin"
+	var c0 := run4.coins
+	s4.attack_elapsed = 10.0
+	var r4 := s4.submit()
+	check((r4["blessing"] as Dictionary).is_empty() and run4.coins == c0 + int(r4["gold"]), "no blessing without a perfect solve")
+
+
+func _fight_quiet_bless(gid: String) -> PuzzleSession:
+	var run := _run_with("hard")
+	run.hearts = 99
+	var s := _quiet_session()
+	s.start(run, _node(5, 5))
+	s.extras_enabled = true
+	s.glyph_id = gid
+	s.enemy["hp"] = 99999
+	s.enemy["max_hp"] = 99999
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1:
+			s.act(i, "fill")
+	s.attack_elapsed = s.attack_par()
+	s.submit()
+	return s
+
+
+func test_intents() -> void:
+	var run := _run_with("hard")
+	var counts := {}
+	for seed in 60:
+		var s := PuzzleSession.new()
+		var n := _node(5, 5, [], "elite")
+		n["seed"] = seed
+		s.start(run, n)
+		counts[s.intent] = int(counts.get(s.intent, 0)) + 1
+		check(DB.combat["intents"].has(s.intent), "valid intent %s" % s.intent)
+	check(counts.size() >= 5, "intents vary (%s)" % str(counts))
+	# Deterministic per node + attack.
+	var a := PuzzleSession.new()
+	var b := PuzzleSession.new()
+	var nn := _node(5, 5, [], "elite")
+	a.start(run, nn)
+	b.start(run, nn)
+	check(a.intent == b.intent, "intent reproducible")
+	# Harden adds armor; rush shortens par; brace halves imperfect attacks; mend heals.
+	var h := _quiet_with_intent("harden")
+	check(h.attack_armor() == h.enemy_armor() + 3 + run.stage, "Harden adds armor")
+	var plain_par := _quiet_with_intent("watch").attack_par()
+	check(is_equal_approx(_quiet_with_intent("rush").attack_par(), plain_par * 0.7), "Rush shortens par")
+	var br := _quiet_with_intent("brace")
+	var bw := _quiet_with_intent("watch")
+	for ss in [br, bw]:
+		var filled := 0
+		for i in ss.puzzle.cell_count():
+			if ss.puzzle.solution[i] == 1 and filled < 4:
+				ss.act(i, "fill")
+				filled += 1
+		ss.attack_elapsed = ss.attack_par()
+	var dbr := int(br.submit()["damage"])
+	var dbw := int(bw.submit()["damage"])
+	check(abs(dbr - int(round(dbw * 0.5))) <= 1, "Brace halves imperfect attacks (%d vs %d)" % [dbr, dbw])
+	var md := _quiet_with_intent("mend")
+	md.enemy["hp"] = 1000
+	md.enemy["max_hp"] = 1000
+	md.attack_elapsed = 10.0
+	check(int(md.submit()["mend"]) == 0, "nothing to mend at full HP")
+
+
+func _quiet_with_intent(id: String) -> PuzzleSession:
+	var run := _run_with("hard")
+	run.hearts = 99
+	var s := _quiet_session()
+	s.start(run, _node(5, 5))
+	s.intent = id
+	return s
+
+
+func test_special_cells() -> void:
+	var run := _run_with("hard")
+	var s := _quiet_session()
+	s.start(run, _node(5, 5))
+	s.enemy["hp"] = 99999
+	var sol := -1
+	var sol2 := -1
+	for i in s.puzzle.cell_count():
+		if s.puzzle.solution[i] == 1:
+			if sol < 0:
+				sol = i
+			elif sol2 < 0:
+				sol2 = i
+	s.special = {sol: "gold", sol2: "seal"}
+	var plain := _quiet_session()
+	plain.start(_run_with("hard"), _node(5, 5))
+	plain.enemy["hp"] = 99999
+	for ss in [s, plain]:
+		for i in ss.puzzle.cell_count():
+			if ss.puzzle.solution[i] == 1:
+				ss.act(i, "fill")
+		ss.attack_elapsed = ss.attack_par()
+	var c0 := run.coins
+	var r := s.submit()
+	var rp := plain.submit()
+	check(int(r["gold"]) == 3 + run.stage and run.coins == c0 + int(r["gold"]), "Gold Leaf pays coins")
+	check(is_equal_approx(float(r["crit"]), 1.5) and int(r["damage"]) == int(round(float(rp["damage"]) * 1.5)), "Vermilion Seal crits")
+	var rs := PuzzleSession.new()
+	rs.start(_run_with("hard"), _node(6, 6))
+	var kinds := {}
+	for k in rs.special:
+		kinds[rs.special[k]] = true
+		check(rs.board.cells[int(k)] == BoardState.UNKNOWN, "special cells start empty")
+	check(kinds.has("gold") and kinds.has("seal"), "each attack has gold leaf and a seal")

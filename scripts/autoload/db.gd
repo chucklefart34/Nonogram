@@ -50,6 +50,8 @@ var unlock_order: Array = []
 var heat_levels: Array = []
 var combat := {}
 var class_tracks := {}   # class id -> Array of track defs
+var glyphs := {}         # "size" -> Array of {id, rows}
+var blessings := {}
 
 
 func _ready() -> void:
@@ -71,6 +73,9 @@ func reload() -> void:
 	heat_levels = ul.get("heat_levels", [])
 	combat = _load("res://data/combat.json")
 	class_tracks = _load("res://data/class_upgrades.json").get("tracks", {})
+	var gl := _load("res://data/glyphs.json")
+	glyphs = gl.get("sizes", {})
+	blessings = gl.get("blessings", {})
 
 
 func _index(list: Array, into: Dictionary, order: Array) -> void:
