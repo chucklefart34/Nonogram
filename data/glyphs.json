@@ -109,8 +109,8 @@
   "house": {
    "name": "House",
    "icon": "lantern",
-   "text": "Heal 1 heart and gain 1 hint.",
-   "effect": "heal_hint",
+   "text": "Gain 1 hint and 5 coins.",
+   "effect": "hint_coins",
    "value": 1
   }
  },

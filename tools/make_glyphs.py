@@ -75,7 +75,7 @@ BLESSINGS = {
     "leaf": {"name": "Leaf", "icon": "leaf", "text": "Strip one enemy trait for this fight.", "effect": "strip_trait", "value": 1},
     "bell": {"name": "Bell", "icon": "bell", "text": "Your speed multiplier can't drop below x1 next attack.", "effect": "next_floor", "value": 1.0},
     "fish": {"name": "Fish", "icon": "drop", "text": "Gain 10 coins.", "effect": "coins", "value": 10},
-    "house": {"name": "House", "icon": "lantern", "text": "Heal 1 heart and gain 1 hint.", "effect": "heal_hint", "value": 1},
+    "house": {"name": "House", "icon": "lantern", "text": "Gain 1 hint and 5 coins.", "effect": "hint_coins", "value": 1},
 }
 
 

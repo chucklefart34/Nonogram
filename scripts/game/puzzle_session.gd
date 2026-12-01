@@ -886,9 +886,10 @@ func _apply_blessing(b: Dictionary) -> void:
 	match str(b.get("effect", "")):
 		"heal":
 			run.hearts = mini(run.max_hearts(), run.hearts + int(v))
-		"heal_hint":
-			run.hearts = mini(run.max_hearts(), run.hearts + int(v))
-			run.hints += 1
+		"hint_coins":
+			run.hints += int(v)
+			run.coins += 5
+			coins_gained += 5
 		"coins":
 			run.coins += int(v)
 			coins_gained += int(v)

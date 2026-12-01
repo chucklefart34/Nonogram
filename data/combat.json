@@ -7,10 +7,10 @@
   "par_per_cell": 0.3,
   "par_base": 3.0,
   "hp_attacks": {
-    "puzzle": 2.0,
-    "elite": 3.2,
-    "challenge": 3.2,
-    "boss": 5.0
+    "puzzle": 2.3,
+    "elite": 3.7,
+    "challenge": 3.7,
+    "boss": 5.7
   },
   "hp_per_stage": 0.25,
   "enemy_names": {
